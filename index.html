@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800&family=Chakra+Petch:wght@600;700&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./store/styles.css?v=6" />
+  <link rel="stylesheet" href="./store/styles.css?v=7" />
 </head>
 <body>
   <!-- Top Announcement Bar -->
@@ -46,6 +46,7 @@
         <a href="#categories" class="nav-link" data-open-cat="diamonds-2019" data-i18n="nav_ff2019">FF 2019</a>
         <a href="#categories" class="nav-link" data-open-cat="montage" data-i18n="nav_montage">Montage</a>
         <a href="#categories" class="nav-link" data-open-cat="og-skins" data-i18n="nav_skins">Skins</a>
+        <a href="#reviews" class="nav-link" data-i18n="nav_reviews">Reviews</a>
         <a href="https://9ahwaji-shop.github.io/9ahwaji/" target="_blank" rel="noopener noreferrer" data-route="portfolio" class="nav-link nav-link-portfolio" data-i18n="nav_portfolio">Portfolio</a>
       </nav>
 
@@ -95,6 +96,7 @@
       <a href="#categories" class="mobile-nav-link" data-open-cat="megaluck" data-i18n="cat_megaluck_title">MegaLuck &amp; Collabs</a>
       <a href="#categories" class="mobile-nav-link" data-open-cat="weapons" data-i18n="cat_weapons_title">Attributed Weapons</a>
       <a href="#how-to-pay" class="mobile-nav-link" data-i18n="nav_howto">How to Pay</a>
+      <a href="#reviews" class="mobile-nav-link" data-i18n="nav_reviews">Reviews</a>
       <a href="https://9ahwaji-shop.github.io/9ahwaji/" target="_blank" rel="noopener noreferrer" data-route="portfolio" class="mobile-nav-link" data-i18n="nav_portfolio">Portfolio</a>
       <button type="button" class="mobile-nav-link mobile-nav-auth" id="mobile-auth-btn"><span id="mobile-auth-label" data-i18n="nav_login">Sign In</span></button>
       <a href="https://wa.me/21627844449" data-wa-link target="_blank" rel="noopener noreferrer" class="mobile-nav-wa">WhatsApp: <span dir="ltr" data-wa-display>+216 27 844 449</span></a>
@@ -369,8 +371,82 @@
       </div>
     </section>
 
-    <!-- Section 4: FAQ -->
-    <section class="section" id="faq">
+    <!-- Section 4: Customer Reviews (Real Verified Player Feedback) -->
+    <section class="section" id="reviews">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <span class="eyebrow" data-i18n="sec_reviews_eyebrow">CUSTOMER FEEDBACK • REAL ORDERS</span>
+            <h2 class="section-title" data-i18n="sec_reviews_title">Customer Reviews</h2>
+            <p class="section-desc" data-i18n="sec_reviews_desc">Honest feedback from Free Fire players who ordered on 9ahwaji Store. Ordered recently? Leave your review below.</p>
+          </div>
+        </div>
+
+        <div class="reviews-layout">
+          <!-- Left: Rating Summary & Live Reviews Feed -->
+          <div class="reviews-main">
+            <div class="reviews-summary-card">
+              <div class="reviews-score-box">
+                <strong class="reviews-score-big" id="reviews-avg-score">—</strong>
+                <div class="stars-row" id="reviews-avg-stars" aria-label="Average rating"></div>
+                <span class="reviews-count-meta" id="reviews-total-count">0 reviews</span>
+              </div>
+              <div class="reviews-bars" id="reviews-bars"></div>
+            </div>
+
+            <div class="reviews-list" id="reviews-list"></div>
+          </div>
+
+          <!-- Right: Write a Review Form -->
+          <aside class="review-form-card" aria-label="Leave a Customer Review">
+            <h3 data-i18n="reviews_form_title">Leave a Review</h3>
+            <p class="review-form-sub" data-i18n="reviews_form_sub">Share your delivery speed and experience with other players.</p>
+
+            <form id="review-form" class="quick-form" novalidate>
+              <div class="form-group">
+                <label data-i18n="reviews_stars_label">Your Rating *</label>
+                <div class="star-picker" id="review-stars-input" role="radiogroup" aria-label="Select rating from 1 to 5 stars">
+                  <button type="button" class="star-pick-btn active" data-star="1" aria-label="1 star"></button>
+                  <button type="button" class="star-pick-btn active" data-star="2" aria-label="2 stars"></button>
+                  <button type="button" class="star-pick-btn active" data-star="3" aria-label="3 stars"></button>
+                  <button type="button" class="star-pick-btn active" data-star="4" aria-label="4 stars"></button>
+                  <button type="button" class="star-pick-btn active" data-star="5" aria-label="5 stars"></button>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="review-name" data-i18n="reviews_name_label">Your Name / Nickname *</label>
+                <input type="text" id="review-name" maxlength="40" placeholder="e.g. Yassine_FF" data-i18n-placeholder="reviews_name_placeholder" required />
+              </div>
+
+              <div class="form-group">
+                <label for="review-item" data-i18n="reviews_item_label">Item Ordered</label>
+                <select id="review-item">
+                  <option value="FF 2026 Diamonds">FF 2026 Diamonds (ID)</option>
+                  <option value="FF 2019 Diamonds">FF 2019 Diamonds (OG)</option>
+                  <option value="VIP 7d / 30d & Passes">VIP 7d / 30d &amp; Passes</option>
+                  <option value="Montage (CC / Topaz / Mobilador)">Montage (CC / Topaz / Mobilador)</option>
+                  <option value="OG Skins & Bundles">OG Skins &amp; Bundles</option>
+                  <option value="Attributed Weapons">Attributed Weapons</option>
+                  <option value="MegaLuck & Collabs">MegaLuck &amp; Collabs</option>
+                  <option value="Codes & Weapon Combos">Codes &amp; Weapon Combos</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="review-comment" data-i18n="reviews_comment_label">Your Review *</label>
+                <textarea id="review-comment" rows="3" maxlength="360" placeholder="Fast WhatsApp delivery, smooth UID top-up..." data-i18n-placeholder="reviews_comment_placeholder" required></textarea>
+              </div>
+
+              <button type="submit" class="btn btn-gold btn-full" data-i18n="reviews_submit_btn">Publish Review</button>
+            </form>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 5: FAQ -->
+    <section class="section section-alt" id="faq">
       <div class="container">
         <div class="section-header">
           <div>
@@ -419,6 +495,7 @@
           <li><a href="#categories" data-open-cat="og-skins" data-i18n="nav_skins">Skins</a></li>
           <li><a href="#categories" data-open-cat="megaluck" data-i18n="cat_megaluck_title">MegaLuck</a></li>
           <li><a href="#categories" data-open-cat="weapons" data-i18n="cat_weapons_title">Attributed Weapons</a></li>
+          <li><a href="#reviews" data-i18n="nav_reviews">Reviews</a></li>
         </ul>
       </div>
 
@@ -653,7 +730,7 @@
   <!-- Toast Container -->
   <div class="toast-container" id="toast-container" aria-live="polite"></div>
 
-  <script src="./data/data.js?v=6"></script>
-  <script src="./store/app.js?v=6"></script>
+  <script src="./data/data.js?v=7"></script>
+  <script src="./store/app.js?v=7"></script>
 </body>
 </html>

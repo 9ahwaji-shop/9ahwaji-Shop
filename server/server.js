@@ -18,6 +18,7 @@ const STORE_DATA_PATH = path.join(DATA_DIR, "store-data.json");
 const STAFF_CONFIG_PATH = path.join(DATA_DIR, "staff-config.json");
 const USERS_DATA_PATH = path.join(DATA_DIR, "users.json");
 const ORDERS_DATA_PATH = path.join(DATA_DIR, "orders.json");
+const REVIEWS_DATA_PATH = path.join(DATA_DIR, "reviews.json");
 
 const DEFAULT_STAFF_PASSWORD = process.env.STAFF_PASSWORD || "9ahwaji2026";
 const MAX_BODY_BYTES = 12 * 1024 * 1024;
@@ -322,6 +323,26 @@ function recordUnifiedOrder(body, foundUser) {
 }
 
 // =========================================================================
+// Customer Reviews (reviews.json — real player reviews + Staff moderation)
+// =========================================================================
+function getReviewsDb() {
+  if (!fs.existsSync(REVIEWS_DATA_PATH)) {
+    const init = { reviews: [] };
+    atomicWriteJson(REVIEWS_DATA_PATH, init);
+    return init;
+  }
+  try {
+    const db = readJsonFile(REVIEWS_DATA_PATH);
+    if (!Array.isArray(db.reviews)) db.reviews = [];
+    return db;
+  } catch {
+    const init = { reviews: [] };
+    atomicWriteJson(REVIEWS_DATA_PATH, init);
+    return init;
+  }
+}
+
+// =========================================================================
 // Helpers
 // =========================================================================
 function sendJson(res, status, data, extraHeaders = {}) {
@@ -404,6 +425,52 @@ const server = http.createServer(async (req, res) => {
 
     if (reqPath === "/api/assets" && method === "GET") {
       return sendJson(res, 200, { assets: listAssets() });
+    }
+
+    // ---- Public Customer Reviews API ----
+    if (reqPath === "/api/reviews" && method === "OPTIONS") {
+      res.writeHead(204, {
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+        "Access-Control-Allow-Headers": "Content-Type, Authorization"
+      });
+      return res.end();
+    }
+
+    if (reqPath === "/api/reviews" && method === "GET") {
+      const db = getReviewsDb();
+      return sendJson(res, 200, { reviews: db.reviews }, { "Access-Control-Allow-Origin": "*" });
+    }
+
+    if (reqPath === "/api/reviews" && method === "POST") {
+      try {
+        const body = await readJsonBody(req);
+        const name = String(body.name || "").trim().slice(0, 40);
+        const item = String(body.item || "").trim().slice(0, 60);
+        const comment = String(body.comment || "").trim().slice(0, 360);
+        const rating = Math.max(1, Math.min(5, Math.round(Number(body.rating) || 5)));
+        if (name.length < 2 || comment.length < 6) {
+          return sendJson(res, 400, { ok: false, error: "Please provide a name and review (at least 6 characters)." });
+        }
+        const foundUser = findUserByToken(req);
+        const verified = Boolean(foundUser && Array.isArray(foundUser.user.orders) && foundUser.user.orders.length > 0);
+        const entry = {
+          id: `rev_${Date.now().toString(36)}_${crypto.randomBytes(2).toString("hex")}`,
+          name,
+          item,
+          rating,
+          comment,
+          verified,
+          createdAt: new Date().toISOString()
+        };
+        const db = getReviewsDb();
+        db.reviews.unshift(entry);
+        db.reviews = db.reviews.slice(0, 200);
+        atomicWriteJson(REVIEWS_DATA_PATH, db);
+        return sendJson(res, 201, { ok: true, review: entry }, { "Access-Control-Allow-Origin": "*" });
+      } catch (err) {
+        return sendJson(res, 400, { ok: false, error: err.message });
+      }
     }
 
     // ---- Customer Auth & Orders API ----
@@ -588,6 +655,26 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, { users: db.users.map(sanitizeUser) });
   }
 
+  if (reqPath === "/api/staff/reviews" && method === "GET") {
+    if (!isStaffAuthorized(req)) return sendJson(res, 401, { ok: false, error: "Non autorisé" });
+    const db = getReviewsDb();
+    return sendJson(res, 200, { reviews: db.reviews });
+  }
+
+  if (reqPath === "/api/staff/reviews" && method === "DELETE") {
+    if (!isStaffAuthorized(req)) return sendJson(res, 401, { ok: false, error: "Non autorisé" });
+    try {
+      const body = await readJsonBody(req);
+      const id = String(body.id || "").trim();
+      const db = getReviewsDb();
+      db.reviews = db.reviews.filter((r) => r.id !== id);
+      atomicWriteJson(REVIEWS_DATA_PATH, db);
+      return sendJson(res, 200, { ok: true });
+    } catch (err) {
+      return sendJson(res, 400, { ok: false, error: err.message });
+    }
+  }
+
   if (reqPath === "/api/staff/orders" && method === "GET") {
     if (!isStaffAuthorized(req)) return sendJson(res, 401, { ok: false, error: "Non autorisé" });
     const db = getOrdersDb();
@@ -702,6 +789,7 @@ const server = http.createServer(async (req, res) => {
     lowerPath === "/data/staff-config.json" ||
     lowerPath === "/data/users.json" ||
     lowerPath === "/data/orders.json" ||
+    lowerPath === "/data/reviews.json" ||
     lowerPath === "/data/store-data.json" ||
     lowerPath === "/staff-config.json" ||
     lowerPath === "/users.json" ||
@@ -799,6 +887,7 @@ getStoreData();
 getStaffConfig();
 getUsersDb();
 getOrdersDb();
+getReviewsDb();
 
 server.on("error", (err) => {
   if (err.code === "EADDRINUSE") {

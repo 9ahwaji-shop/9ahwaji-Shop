@@ -11,6 +11,7 @@
     assets: [],
     users: [],
     orders: [],
+    reviews: [],
     activeTab: "products",
     catFilter: "all",
     search: "",
@@ -231,16 +232,18 @@
   }
 
   async function loadAllData() {
-    const [store, assetsRes, usersRes, ordersRes] = await Promise.all([
+    const [store, assetsRes, usersRes, ordersRes, reviewsRes] = await Promise.all([
       api("/api/store"),
       api("/api/assets"),
       api("/api/staff/users").catch(() => ({ users: [] })),
-      api("/api/staff/orders").catch(() => ({ orders: [] }))
+      api("/api/staff/orders").catch(() => ({ orders: [] })),
+      api("/api/staff/reviews").catch(() => ({ reviews: [] }))
     ]);
     state.data = store;
     state.assets = assetsRes.assets || [];
     state.users = usersRes.users || [];
     state.orders = ordersRes.orders || [];
+    state.reviews = reviewsRes.reviews || [];
     updateSyncTimestamp();
     renderAll();
   }
@@ -517,6 +520,28 @@
   function renderReviewsAndFaqs() {
     const usersCountEl = document.getElementById("sb-count-users");
     if (usersCountEl) usersCountEl.textContent = (state.users || []).length;
+
+    const reviewsList = document.getElementById("staff-reviews-list");
+    if (reviewsList) {
+      if (!state.reviews || !state.reviews.length) {
+        reviewsList.innerHTML = `<div class="mini-editor-card" style="color:var(--muted);text-align:center;">Aucun avis client pour le moment.</div>`;
+      } else {
+        reviewsList.innerHTML = state.reviews
+          .map(
+            (r) => `
+          <div class="mini-editor-card">
+            <div class="mini-editor-head">
+              <strong>${escapeHtml(r.name)} (${Number(r.rating) || 5}★)</strong>
+              <button type="button" class="icon-btn danger" data-del-review="${escapeHtml(r.id)}">Supprimer</button>
+            </div>
+            <div class="prod-sub">${escapeHtml(r.comment)}</div>
+            ${r.item ? `<div class="prod-sub" style="margin-top:4px;color:var(--gold);">${escapeHtml(r.item)}</div>` : ""}
+          </div>
+        `
+          )
+          .join("");
+      }
+    }
 
     const usersList = document.getElementById("staff-users-list");
     if (usersList) {
@@ -799,12 +824,14 @@
         })
         .catch(() => {});
     } else if (tab === "reviews" && state.token) {
-      api("/api/staff/users")
-        .then((res) => {
-          state.users = res.users || [];
-          renderReviewsAndFaqs();
-        })
-        .catch(() => {});
+      Promise.all([
+        api("/api/staff/users").catch(() => ({ users: state.users })),
+        api("/api/staff/reviews").catch(() => ({ reviews: state.reviews }))
+      ]).then(([uRes, rRes]) => {
+        state.users = uRes.users || [];
+        state.reviews = rRes.reviews || [];
+        renderReviewsAndFaqs();
+      });
     }
   }
 
@@ -1084,6 +1111,42 @@
           } catch (err) {
             toast(err.message, true);
           }
+        }
+      });
+    }
+
+    // Reviews Moderation, Clients & FAQs
+    const refReviewsBtn = document.getElementById("refresh-reviews-btn");
+    if (refReviewsBtn) {
+      refReviewsBtn.addEventListener("click", async () => {
+        try {
+          const res = await api("/api/staff/reviews");
+          state.reviews = res.reviews || [];
+          renderReviewsAndFaqs();
+          toast("Avis clients actualisés ✓");
+        } catch (err) {
+          toast(err.message, true);
+        }
+      });
+    }
+
+    const staffReviewsList = document.getElementById("staff-reviews-list");
+    if (staffReviewsList) {
+      staffReviewsList.addEventListener("click", async (e) => {
+        const delBtn = e.target.closest("[data-del-review]");
+        if (!delBtn) return;
+        const id = delBtn.dataset.delReview;
+        if (!confirm("Supprimer cet avis client ?")) return;
+        try {
+          await api("/api/staff/reviews", {
+            method: "DELETE",
+            body: JSON.stringify({ id })
+          });
+          state.reviews = state.reviews.filter((r) => r.id !== id);
+          renderReviewsAndFaqs();
+          toast("Avis supprimé ✓");
+        } catch (err) {
+          toast(err.message, true);
         }
       });
     }

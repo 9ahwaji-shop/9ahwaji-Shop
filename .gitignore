@@ -2,6 +2,7 @@
 data/staff-config.json
 data/users.json
 data/orders.json
+data/reviews.json
 data/*.tmp
 
 # Environment & secrets

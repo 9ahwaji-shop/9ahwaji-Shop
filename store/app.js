@@ -7,6 +7,9 @@
   const STORAGE_LANG_KEY = "9ahwaji_store_lang_v2";
   const STORAGE_UID_KEY = "9ahwaji_store_uid_v1";
   const STORAGE_USER_TOKEN = "9ahwaji_user_token_v1";
+  const STORAGE_REVIEWS_KEY = "9ahwaji_store_reviews_v1";
+
+  const STAR_SVG_PATH = "M12 2.2l2.92 5.92 6.53.95-4.72 4.6 1.11 6.5L12 17.1l-5.84 3.07 1.11-6.5-4.72-4.6 6.53-.95L12 2.2z";
 
   const WA_SVG_SM = `<svg class="wa-icon wa-icon-sm" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.49 0 .14 5.35.14 11.92c0 2.1.55 4.15 1.59 5.96L0 24l6.29-1.65a11.88 11.88 0 0 0 5.77 1.47h.01c6.57 0 11.92-5.35 11.92-11.92 0-3.18-1.24-6.17-3.47-8.42zM12.07 21.8h-.01a9.87 9.87 0 0 1-5.04-1.38l-.36-.21-3.73.98.99-3.64-.24-.37a9.84 9.84 0 0 1-1.52-5.26c0-5.45 4.44-9.89 9.9-9.89 2.64 0 5.13 1.03 7 2.9a9.84 9.84 0 0 1 2.89 7c0 5.45-4.44 9.87-9.88 9.87zm5.42-7.4c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.64.08-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.22 3.08c.15.2 2.1 3.21 5.09 4.5.71.31 1.26.49 1.69.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.69.25-1.29.17-1.41-.07-.12-.27-.2-.57-.35z"/></svg>`;
 
@@ -39,7 +42,9 @@
     carouselIndex: 0,
     carouselTimer: null,
     userToken: localStorage.getItem(STORAGE_USER_TOKEN) || "",
-    user: null
+    user: null,
+    reviews: [],
+    reviewRating: 5
   };
 
   function loadCart() {
@@ -473,6 +478,10 @@
     if (ignEl && !ignEl.value && state.user.name) {
       ignEl.value = state.user.name;
     }
+    const revNameEl = document.getElementById("review-name");
+    if (revNameEl && !revNameEl.value && state.user.name) {
+      revNameEl.value = state.user.name;
+    }
   }
 
   function renderAuthUI() {
@@ -622,6 +631,7 @@
     populateQuickPacks();
     renderPaymentPills();
     renderPaymentBadges();
+    renderReviews();
     renderFaqs();
     renderCart();
   }
@@ -1235,6 +1245,144 @@
     const priceEl = document.getElementById("quick-price-display");
     const pack = findProductById(select.value);
     if (pack) priceEl.textContent = formatPrice(getEffectivePrice(pack));
+  }
+
+  // =========================================================================
+  // Real Customer Reviews (API /api/reviews on Node + localStorage on GitHub Pages)
+  // =========================================================================
+  function renderStarSvg(filled = true) {
+    return `<svg class="star-svg ${filled ? "filled" : ""}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${STAR_SVG_PATH}"/></svg>`;
+  }
+
+  function renderStarsHtml(rating) {
+    const r = Math.max(0, Math.min(5, Math.round(Number(rating) || 0)));
+    return [1, 2, 3, 4, 5].map((n) => renderStarSvg(n <= r)).join("");
+  }
+
+  function syncStarPicker() {
+    const wrap = document.getElementById("review-stars-input");
+    if (!wrap) return;
+    wrap.querySelectorAll(".star-pick-btn").forEach((btn) => {
+      const val = Number(btn.dataset.star || 0);
+      const isActive = val <= state.reviewRating;
+      btn.classList.toggle("active", isActive);
+      btn.setAttribute("aria-checked", String(val === state.reviewRating));
+      if (!btn.firstElementChild) {
+        btn.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${STAR_SVG_PATH}"/></svg>`;
+      }
+    });
+  }
+
+  function readLocalReviews() {
+    try {
+      const arr = JSON.parse(localStorage.getItem(STORAGE_REVIEWS_KEY) || "[]");
+      return Array.isArray(arr) ? arr : [];
+    } catch {
+      return [];
+    }
+  }
+
+  async function loadReviews() {
+    if (IS_STATIC_HOST) {
+      state.reviews = readLocalReviews();
+      renderReviews();
+      return;
+    }
+    try {
+      const res = await fetch("/api/reviews", { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        state.reviews = Array.isArray(data.reviews) ? data.reviews : [];
+      }
+    } catch {
+      state.reviews = readLocalReviews();
+    }
+    renderReviews();
+  }
+
+  function formatReviewDate(iso) {
+    if (!iso) return "";
+    try {
+      return new Date(iso).toLocaleDateString(state.lang === "ar" ? "ar-TN" : state.lang === "fr" ? "fr-FR" : "en-US", {
+        year: "numeric",
+        month: "short",
+        day: "numeric"
+      });
+    } catch {
+      return "";
+    }
+  }
+
+  function renderReviews() {
+    const listEl = document.getElementById("reviews-list");
+    const avgScoreEl = document.getElementById("reviews-avg-score");
+    const avgStarsEl = document.getElementById("reviews-avg-stars");
+    const countEl = document.getElementById("reviews-total-count");
+    const barsEl = document.getElementById("reviews-bars");
+    if (!listEl) return;
+
+    syncStarPicker();
+
+    const list = Array.isArray(state.reviews) ? state.reviews : [];
+    const total = list.length;
+    const avg = total ? list.reduce((s, r) => s + (Number(r.rating) || 5), 0) / total : 0;
+
+    if (avgScoreEl) avgScoreEl.textContent = total ? avg.toFixed(1) : "—";
+    if (avgStarsEl) avgStarsEl.innerHTML = renderStarsHtml(total ? Math.round(avg) : 0);
+    if (countEl) countEl.textContent = `${total} ${t("reviews_count_unit")}`;
+
+    if (barsEl) {
+      barsEl.innerHTML = [5, 4, 3, 2, 1]
+        .map((star) => {
+          const cnt = list.filter((r) => Math.round(Number(r.rating) || 5) === star).length;
+          const pct = total ? Math.round((cnt / total) * 100) : 0;
+          return `
+            <div class="rev-bar-row" dir="ltr">
+              <span>${star}★</span>
+              <div class="rev-bar-track"><div class="rev-bar-fill" style="width:${pct}%"></div></div>
+              <span>${cnt}</span>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    if (!total) {
+      listEl.innerHTML = `
+        <div class="reviews-empty-card">
+          <h4>${escapeHtml(t("reviews_empty_title"))}</h4>
+          <p>${escapeHtml(t("reviews_empty_desc"))}</p>
+        </div>
+      `;
+      return;
+    }
+
+    listEl.innerHTML = list
+      .slice(0, 30)
+      .map((r) => {
+        const initial = (String(r.name || "P").trim()[0] || "P").toUpperCase();
+        const dateStr = formatReviewDate(r.createdAt);
+        return `
+          <article class="review-card">
+            <div class="review-card-head">
+              <div class="review-author-wrap">
+                <span class="review-avatar" aria-hidden="true">${escapeHtml(initial)}</span>
+                <div class="review-author-meta">
+                  <div class="review-author-line">
+                    <strong>${escapeHtml(r.name)}</strong>
+                    ${r.verified ? `<span class="review-verified">${escapeHtml(t("reviews_verified_badge"))}</span>` : ""}
+                  </div>
+                  ${dateStr ? `<span class="review-date">${escapeHtml(dateStr)}</span>` : ""}
+                </div>
+              </div>
+              <div class="stars-row" aria-label="${Number(r.rating) || 5} out of 5 stars">${renderStarsHtml(r.rating)}</div>
+            </div>
+            <p class="review-comment">${escapeHtml(r.comment)}</p>
+            ${r.item ? `<span class="review-item-chip">${escapeHtml(r.item)}</span>` : ""}
+          </article>
+        `;
+      })
+      .join("");
   }
 
   function renderFaqs() {
@@ -1955,6 +2103,73 @@
       openWhatsApp(buildWhatsAppUrl(payload.message));
     });
 
+    // Customer Review Form & Star Picker
+    const starPicker = document.getElementById("review-stars-input");
+    if (starPicker) {
+      starPicker.addEventListener("click", (e) => {
+        const btn = e.target.closest(".star-pick-btn");
+        if (!btn) return;
+        state.reviewRating = Math.max(1, Math.min(5, Number(btn.dataset.star) || 5));
+        syncStarPicker();
+      });
+    }
+
+    const reviewForm = document.getElementById("review-form");
+    if (reviewForm) {
+      reviewForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const nameEl = document.getElementById("review-name");
+        const itemEl = document.getElementById("review-item");
+        const commentEl = document.getElementById("review-comment");
+        const name = (nameEl?.value || "").trim();
+        const item = (itemEl?.value || "").trim();
+        const comment = (commentEl?.value || "").trim();
+        const rating = Math.max(1, Math.min(5, Number(state.reviewRating) || 5));
+
+        if (name.length < 2 || comment.length < 6) {
+          showToast(t("toast_review_error"), true);
+          return;
+        }
+
+        if (IS_STATIC_HOST) {
+          const entry = {
+            id: `rev_${Date.now().toString(36)}`,
+            name: name.slice(0, 40),
+            item: item.slice(0, 60),
+            rating,
+            comment: comment.slice(0, 360),
+            verified: Boolean(state.user && Array.isArray(state.user.orders) && state.user.orders.length),
+            createdAt: new Date().toISOString()
+          };
+          state.reviews = [entry, ...state.reviews].slice(0, 100);
+          localStorage.setItem(STORAGE_REVIEWS_KEY, JSON.stringify(state.reviews));
+          renderReviews();
+          commentEl.value = "";
+          state.reviewRating = 5;
+          syncStarPicker();
+          showToast(t("toast_review_saved"));
+          return;
+        }
+
+        try {
+          const res = await userApi("/api/reviews", {
+            method: "POST",
+            body: JSON.stringify({ name, item, rating, comment })
+          });
+          if (res.review) {
+            state.reviews = [res.review, ...state.reviews].slice(0, 100);
+          }
+          renderReviews();
+          commentEl.value = "";
+          state.reviewRating = 5;
+          syncStarPicker();
+          showToast(t("toast_review_saved"));
+        } catch (err) {
+          showToast(err.message || t("toast_review_error"), true);
+        }
+      });
+    }
+
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
         closeCart();
@@ -1978,7 +2193,7 @@
     initScrollHelpers();
 
     applyLanguage(state.lang);
-    await Promise.all([loadLiveStoreData(), restoreUserSession()]);
+    await Promise.all([loadLiveStoreData(), restoreUserSession(), loadReviews()]);
     applyLanguage(state.lang);
     startCarouselAuto();
 
@@ -1988,7 +2203,7 @@
       if (IS_STATIC_HOST || document.visibilityState === "hidden") return;
       if (Date.now() - lastLiveSync < 3000) return;
       lastLiveSync = Date.now();
-      await Promise.all([loadLiveStoreData(), state.userToken ? restoreUserSession() : Promise.resolve()]);
+      await Promise.all([loadLiveStoreData(), loadReviews(), state.userToken ? restoreUserSession() : Promise.resolve()]);
       applyLanguage(state.lang);
     };
     document.addEventListener("visibilitychange", refreshOnReturn);

@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800&family=Chakra+Petch:wght@600;700&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./staff.css?v=5" />
+  <link rel="stylesheet" href="./staff.css?v=7" />
 </head>
 <body>
   <!-- Staff Login Gate -->
@@ -62,7 +62,7 @@
           <span>Textes &amp; Klem</span>
         </button>
         <button type="button" class="nav-tab" data-tab="reviews">
-          <span>Clients &amp; FAQ</span>
+          <span>Clients, Avis &amp; FAQ</span>
           <em class="nav-badge" id="sb-count-users">0</em>
         </button>
         <button type="button" class="nav-tab" data-tab="settings">
@@ -95,7 +95,7 @@
         <button type="button" class="nav-tab active" data-tab="products">Produits</button>
         <button type="button" class="nav-tab" data-tab="orders">Commandes</button>
         <button type="button" class="nav-tab" data-tab="texts">Textes</button>
-        <button type="button" class="nav-tab" data-tab="reviews">Clients/FAQ</button>
+        <button type="button" class="nav-tab" data-tab="reviews">Clients/Avis</button>
         <button type="button" class="nav-tab" data-tab="settings">Config</button>
       </div>
 
@@ -187,6 +187,17 @@
       <main class="panel" id="panel-reviews">
         <div class="two-col-grid">
           <section class="card-box">
+            <div class="card-box-head">
+              <div>
+                <h3>Avis Clients (Reviews)</h3>
+                <p class="muted">Avis publiés par les joueurs sur le Store (modération en direct).</p>
+              </div>
+              <button type="button" class="sbtn sbtn-outline sbtn-sm" id="refresh-reviews-btn">↻ Actualiser</button>
+            </div>
+            <div class="stack-list" id="staff-reviews-list"></div>
+
+            <hr class="divider" />
+
             <div class="card-box-head">
               <div>
                 <h3>Clients Inscrits sur le Store</h3>
@@ -470,6 +481,6 @@
   <!-- Toast Container -->
   <div class="toast-container" id="staff-toasts" aria-live="polite"></div>
 
-  <script src="./staff.js?v=5"></script>
+  <script src="./staff.js?v=7"></script>
 </body>
 </html>
