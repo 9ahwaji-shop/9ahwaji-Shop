@@ -1,0 +1,13 @@
+{
+  "name": "9ahwaji-store",
+  "version": "1.0.0",
+  "description": "9ahwaji Store — Free Fire Gaming Storefront & Private Staff Admin App (Pure Node.js, Zero Dependencies)",
+  "main": "server/server.js",
+  "scripts": {
+    "start": "node server/server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "private": true
+}

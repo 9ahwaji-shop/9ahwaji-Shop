@@ -1,0 +1,15 @@
+# Runtime private databases (auto-created on server boot — never commit!)
+data/staff-config.json
+data/users.json
+data/orders.json
+data/*.tmp
+
+# Environment & secrets
+.env
+.env.*
+
+# Dependencies & OS artifacts
+node_modules/
+.DS_Store
+Thumbs.db
+*.log

@@ -1,0 +1,1254 @@
+/**
+ * 9ahwaji Staff App — Live Product CRUD, Site Copy Editor, Asset Upload & Settings
+ */
+
+(() => {
+  const TOKEN_KEY = "9ahwaji_staff_token_v1";
+
+  const state = {
+    token: localStorage.getItem(TOKEN_KEY) || "",
+    data: null,
+    assets: [],
+    users: [],
+    orders: [],
+    activeTab: "products",
+    catFilter: "all",
+    search: "",
+    editLang: "en"
+  };
+
+  const TEXT_FIELD_GROUPS = [
+    {
+      title: "Barre d'Annonce & Hero",
+      fields: [
+        { key: "announcement", label: "Bandeau en haut du site (Announcement Bar)", multiline: false },
+        { key: "hero_badge", label: "Badge Hero (au-dessus du titre)", multiline: false },
+        { key: "hero_title_1", label: "Titre Hero — Partie 1 (Blanc)", multiline: false },
+        { key: "hero_title_2", label: "Titre Hero — Partie 2 (Or)", multiline: false },
+        { key: "hero_subtitle", label: "Sous-titre Hero (Description principale)", multiline: true },
+        { key: "hero_cta_2026", label: "Bouton CTA 1 (FF 2026)", multiline: false },
+        { key: "hero_cta_2019", label: "Bouton CTA 2 (FF 2019)", multiline: false },
+        { key: "hero_cta_skins", label: "Bouton CTA 3 (Skinet & Armes)", multiline: false }
+      ]
+    },
+    {
+      title: "Carte Commande Rapide & Stats Hero",
+      fields: [
+        { key: "quick_title", label: "Titre Carte Commande Rapide", multiline: false },
+        { key: "quick_sub", label: "Sous-titre Carte Commande Rapide", multiline: false },
+        { key: "quick_btn", label: "Texte Bouton WhatsApp Rapide", multiline: false },
+        { key: "stat_delivery", label: "Stat 1 — Valeur (ex: 1–5 Min)", multiline: false },
+        { key: "stat_delivery_label", label: "Stat 1 — Label", multiline: false },
+        { key: "stat_safe", label: "Stat 2 — Valeur (ex: UID Barka)", multiline: false },
+        { key: "stat_safe_label", label: "Stat 2 — Label", multiline: false },
+        { key: "stat_orders", label: "Stat 3 — Valeur (ex: FF 19 & 26)", multiline: false },
+        { key: "stat_orders_label", label: "Stat 3 — Label", multiline: false },
+        { key: "stat_support", label: "Stat 4 — Valeur (ex: 24/7)", multiline: false },
+        { key: "stat_support_label", label: "Stat 4 — Label", multiline: false }
+      ]
+    },
+    {
+      title: "Titres des Sections Catalogue",
+      fields: [
+        { key: "sec_featured_eyebrow", label: "Spotlight — Surtitre", multiline: false },
+        { key: "sec_featured_title", label: "Spotlight — Titre", multiline: false },
+        { key: "sec_featured_desc", label: "Spotlight — Description", multiline: true },
+        { key: "sec_diamonds_title", label: "Section Diamonds — Titre", multiline: false },
+        { key: "sec_diamonds_desc", label: "Section Diamonds — Description", multiline: true },
+        { key: "sec_codes_title", label: "Section Codet & Combos — Titre", multiline: false },
+        { key: "sec_codes_desc", label: "Section Codet & Combos — Description", multiline: true },
+        { key: "sec_skins_title", label: "Section Skinet & Armes — Titre", multiline: false },
+        { key: "sec_skins_desc", label: "Section Skinet & Armes — Description", multiline: true }
+      ]
+    },
+    {
+      title: "Paiement WhatsApp, Étapes & Footer",
+      fields: [
+        { key: "sec_how_title", label: "Section Paiement — Titre", multiline: false },
+        { key: "sec_how_desc", label: "Section Paiement — Description", multiline: true },
+        { key: "step1_title", label: "Étape 1 — Titre", multiline: false },
+        { key: "step1_desc", label: "Étape 1 — Description", multiline: true },
+        { key: "step2_title", label: "Étape 2 — Titre", multiline: false },
+        { key: "step2_desc", label: "Étape 2 — Description", multiline: true },
+        { key: "step3_title", label: "Étape 3 — Titre", multiline: false },
+        { key: "step3_desc", label: "Étape 3 — Description", multiline: true },
+        { key: "wa_card_badge", label: "Desk WhatsApp — Badge En Ligne", multiline: false },
+        { key: "wa_card_title", label: "Desk WhatsApp — Titre", multiline: false },
+        { key: "wa_card_desc", label: "Desk WhatsApp — Description", multiline: true },
+        { key: "footer_desc", label: "Footer — Description du Store", multiline: true },
+        { key: "footer_rights", label: "Footer — Copyright", multiline: false }
+      ]
+    }
+  ];
+
+  // =========================================================================
+  // Helpers & API Client
+  // =========================================================================
+  function toast(msg, isError = false) {
+    const wrap = document.getElementById("staff-toasts");
+    const el = document.createElement("div");
+    el.className = `toast ${isError ? "error" : ""}`;
+    el.textContent = msg;
+    wrap.appendChild(el);
+    setTimeout(() => {
+      el.style.opacity = "0";
+      el.style.transition = "opacity 200ms";
+      setTimeout(() => el.remove(), 220);
+    }, 3000);
+  }
+
+  function escapeHtml(str) {
+    return String(str || "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+  }
+
+  function assetUrl(src) {
+    if (!src) return "/assets/logo.jpg";
+    if (/^(https?:|data:|\/)/i.test(src)) return src;
+    if (src === "logo.jpg") return "/assets/logo.jpg";
+    return `/${src}`;
+  }
+
+  async function copyToClipboard(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch {
+        // Fallback below
+      }
+    }
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try {
+      ok = document.execCommand("copy");
+    } catch {
+      ok = false;
+    }
+    ta.remove();
+    return ok;
+  }
+
+  async function api(url, options = {}) {
+    const headers = { ...(options.headers || {}) };
+    if (state.token) headers["Authorization"] = `Bearer ${state.token}`;
+    if (options.body && !headers["Content-Type"]) {
+      headers["Content-Type"] = "application/json";
+    }
+    const res = await fetch(url, { ...options, headers, cache: "no-store" });
+    const json = await res.json().catch(() => ({}));
+    if (res.status === 401 && url !== "/api/auth/login") {
+      logout();
+      throw new Error("Session expirée. Veuillez vous reconnecter.");
+    }
+    if (!res.ok) {
+      throw new Error(json.error || `Erreur serveur (${res.status})`);
+    }
+    return json;
+  }
+
+  async function persistStore(successMsg = "Modifications publiées sur le Store ✓") {
+    const res = await api("/api/store", {
+      method: "PUT",
+      body: JSON.stringify(state.data)
+    });
+    if (res.updatedAt) {
+      state.data.updatedAt = res.updatedAt;
+      updateSyncTimestamp();
+    }
+    toast(successMsg);
+  }
+
+  function updateSyncTimestamp() {
+    const el = document.getElementById("sync-timestamp");
+    if (!el) return;
+    if (state.data && state.data.updatedAt) {
+      const d = new Date(state.data.updatedAt);
+      el.textContent = `Dernière mise à jour : ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`;
+    } else {
+      el.textContent = "Connecté au Store Live";
+    }
+  }
+
+  // =========================================================================
+  // Auth Flow
+  // =========================================================================
+  async function checkAuthAndBoot() {
+    if (window.location.protocol === "file:") {
+      showLogin();
+      const errEl = document.getElementById("login-error");
+      if (errEl) {
+        errEl.textContent = "Lancez scripts/start-localhost.bat puis ouvrez http://localhost:3000/staff";
+      }
+      document.querySelectorAll('a[href="/"]').forEach((a) => a.setAttribute("href", "../store/index.html"));
+      document.querySelectorAll('a[href="/portfolio"]').forEach((a) => a.setAttribute("href", "../portfolio/index.html"));
+      return;
+    }
+    if (state.token) {
+      try {
+        const chk = await api("/api/auth/check");
+        if (chk.authenticated) {
+          await enterApp();
+          return;
+        }
+      } catch {
+        // Fall through to login screen
+      }
+    }
+    showLogin();
+  }
+
+  function showLogin() {
+    document.getElementById("login-screen").classList.remove("hidden");
+    document.getElementById("app-shell").classList.add("hidden");
+  }
+
+  function logout() {
+    if (state.token) {
+      fetch("/api/auth/logout", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${state.token}` }
+      }).catch(() => {});
+    }
+    state.token = "";
+    localStorage.removeItem(TOKEN_KEY);
+    showLogin();
+  }
+
+  async function enterApp() {
+    document.getElementById("login-screen").classList.add("hidden");
+    document.getElementById("app-shell").classList.remove("hidden");
+    try {
+      await loadAllData();
+    } catch (err) {
+      toast(err.message || "Erreur chargement des données", true);
+    }
+  }
+
+  async function loadAllData() {
+    const [store, assetsRes, usersRes, ordersRes] = await Promise.all([
+      api("/api/store"),
+      api("/api/assets"),
+      api("/api/staff/users").catch(() => ({ users: [] })),
+      api("/api/staff/orders").catch(() => ({ orders: [] }))
+    ]);
+    state.data = store;
+    state.assets = assetsRes.assets || [];
+    state.users = usersRes.users || [];
+    state.orders = ordersRes.orders || [];
+    updateSyncTimestamp();
+    renderAll();
+  }
+
+  // =========================================================================
+  // Unified Product List Helpers
+  // =========================================================================
+  function getUnifiedProducts() {
+    if (!state.data) return [];
+    const list = [];
+    (state.data.diamonds || []).forEach((item) => {
+      list.push({
+        bucket: "diamonds",
+        sectionKey: item.special ? "diamonds_special" : item.era === "FF 2019" ? "diamonds_2019" : "diamonds_2026",
+        sectionLabel: item.special ? "VIP / Recharge Spéciale" : `Diamonds ${item.era}`,
+        item
+      });
+    });
+    (state.data.codes || []).forEach((item) => {
+      list.push({
+        bucket: "codes",
+        sectionKey: "codes",
+        sectionLabel: "Codet & Combos",
+        item
+      });
+    });
+    (state.data.skins || []).forEach((item) => {
+      const map = {
+        og2019: "Skinet OG",
+        weapons: "Armes Atributées",
+        megaluck: "MegaLuck",
+        passes: "Passes & VIP",
+        montage: "Montage"
+      };
+      list.push({
+        bucket: "skins",
+        sectionKey: item.subcat || "og2019",
+        sectionLabel: map[item.subcat] || "Skinet",
+        item
+      });
+    });
+    return list;
+  }
+
+  function isProductFeatured(id) {
+    return (state.data.featuredSlides || []).some((s) => s.productId === id);
+  }
+
+  function setProductFeatured(item, enable) {
+    if (!Array.isArray(state.data.featuredSlides)) state.data.featuredSlides = [];
+    const idx = state.data.featuredSlides.findIndex((s) => s.productId === item.id);
+    if (enable && idx === -1) {
+      state.data.featuredSlides.unshift({
+        productId: item.id,
+        eyebrow: `FEATURED • ${item.era}`,
+        title: item.name,
+        subtitle: item.desc || "Disponible maintenant sur 9ahwaji Store via WhatsApp.",
+        badge: item.rarity || item.badge || item.bonus || "HOT DROP",
+        badgeClass: item.rarityClass || "rarity-gold",
+        image: item.image,
+        mediaMode: item.mediaMode || "cover"
+      });
+    } else if (enable && idx !== -1) {
+      state.data.featuredSlides[idx] = {
+        ...state.data.featuredSlides[idx],
+        title: item.name,
+        subtitle: item.desc || state.data.featuredSlides[idx].subtitle,
+        badge: item.rarity || item.badge || item.bonus || state.data.featuredSlides[idx].badge,
+        badgeClass: item.rarityClass || state.data.featuredSlides[idx].badgeClass,
+        image: item.image,
+        mediaMode: item.mediaMode || "cover"
+      };
+    } else if (!enable && idx !== -1) {
+      state.data.featuredSlides.splice(idx, 1);
+    }
+  }
+
+  // =========================================================================
+  // Render Everything
+  // =========================================================================
+  function renderAll() {
+    renderStats();
+    renderProducts();
+    renderOrders();
+    renderTextEditor();
+    renderReviewsAndFaqs();
+    renderSettings();
+  }
+
+  function renderOrders() {
+    const badge = document.getElementById("sb-count-orders");
+    const orders = Array.isArray(state.orders) ? state.orders : [];
+    const pendingCount = orders.filter((o) => (o.status || "En attente") === "En attente").length;
+    if (badge) badge.textContent = pendingCount || orders.length;
+
+    const list = document.getElementById("staff-orders-list");
+    if (!list) return;
+    const cur = (state.data && state.data.config && state.data.config.currency) || "DT";
+
+    if (!orders.length) {
+      list.innerHTML = `<div class="card-box" style="text-align:center;color:var(--muted);">Aucune commande reçue pour le moment. Dès qu'un client commande sur le Store, elle apparaîtra ici en direct.</div>`;
+      return;
+    }
+
+    list.innerHTML = orders
+      .map((o) => {
+        const st = o.status || "En attente";
+        const stClass = st === "Livrée" ? "st-done" : st === "Annulée" ? "st-cancel" : "st-pending";
+        const dateStr = o.createdAt ? new Date(o.createdAt).toLocaleString([], { dateStyle: "short", timeStyle: "short" }) : "";
+        return `
+        <article class="order-card" data-order-id="${escapeHtml(o.orderId)}">
+          <div class="order-card-top">
+            <div class="order-id-group">
+              <strong>${escapeHtml(o.orderId)}</strong>
+              <span class="tag-mini tag-gold">${escapeHtml(o.era || "FF 2026")}</span>
+              <span class="tag-mini">${escapeHtml(o.payment || "WhatsApp")}</span>
+              <span class="muted" style="margin:0;font-size:0.75rem;">${escapeHtml(dateStr)}</span>
+            </div>
+            <div class="order-total">${Number(o.total || 0)} ${escapeHtml(cur)}</div>
+          </div>
+
+          <div class="order-meta">
+            <span>Client : <strong>${escapeHtml(o.customerName || "Invité")}</strong>${o.customerContact ? ` (${escapeHtml(o.customerContact)})` : ""}</span>
+            <span>UID : <strong>${escapeHtml(o.uid || "—")}</strong></span>
+            ${o.note ? `<span>Note : <strong>${escapeHtml(o.note)}</strong></span>` : ""}
+          </div>
+
+          <div class="order-items-box">
+            ${(o.items || []).map((it) => `<div>• ${escapeHtml(it)}</div>`).join("") || "Article non spécifié"}
+          </div>
+
+          <div class="order-card-actions">
+            <div class="row-actions">
+              <button type="button" class="icon-btn" data-copy-uid="${escapeHtml(o.uid || "")}">Copier UID</button>
+              <button type="button" class="icon-btn danger" data-del-order="${escapeHtml(o.orderId)}">Supprimer</button>
+            </div>
+            <select class="order-status-select ${stClass}" data-order-status="${escapeHtml(o.orderId)}" aria-label="Statut commande">
+              <option value="En attente" ${st === "En attente" ? "selected" : ""}>En attente</option>
+              <option value="Livrée" ${st === "Livrée" ? "selected" : ""}>Livrée</option>
+              <option value="Annulée" ${st === "Annulée" ? "selected" : ""}>Annulée</option>
+            </select>
+          </div>
+        </article>
+      `;
+      })
+      .join("");
+  }
+
+  function renderStats() {
+    const dCount = (state.data.diamonds || []).length;
+    const cCount = (state.data.codes || []).length;
+    const sCount = (state.data.skins || []).length;
+    const total = dCount + cCount + sCount;
+    const featCount = (state.data.featuredSlides || []).length;
+
+    document.getElementById("sb-count-products").textContent = total;
+    document.getElementById("stat-total").textContent = total;
+    document.getElementById("stat-diamonds").textContent = dCount;
+    document.getElementById("stat-codes").textContent = cCount;
+    document.getElementById("stat-skins").textContent = sCount;
+    document.getElementById("stat-featured").textContent = featCount;
+  }
+
+  function renderProducts() {
+    const container = document.getElementById("staff-products-list");
+    const q = state.search.trim().toLowerCase();
+    const cur = state.data.config.currency || "DT";
+
+    const rows = getUnifiedProducts().filter((entry) => {
+      const { bucket, item } = entry;
+      if (state.catFilter === "hidden") {
+        if (!item.hidden) return false;
+      } else if (state.catFilter === "diamonds") {
+        if (bucket !== "diamonds") return false;
+      } else if (state.catFilter === "codes") {
+        if (bucket !== "codes") return false;
+      } else if (state.catFilter !== "all") {
+        if (bucket !== "skins" || item.subcat !== state.catFilter) return false;
+      }
+
+      if (!q) return true;
+      return (
+        (item.name || "").toLowerCase().includes(q) ||
+        (item.era || "").toLowerCase().includes(q) ||
+        String(item.price).includes(q) ||
+        entry.sectionLabel.toLowerCase().includes(q)
+      );
+    });
+
+    if (!rows.length) {
+      container.innerHTML = `<div class="card-box" style="text-align:center;color:var(--muted);">Aucun produit ne correspond à votre recherche.</div>`;
+      return;
+    }
+
+    container.innerHTML = rows
+      .map(({ bucket, sectionLabel, item }) => {
+        const featured = isProductFeatured(item.id);
+        const promoTag = item.oldPrice && Number(item.oldPrice) > Number(item.price)
+          ? `<span class="tag-mini tag-red">PROMO ${Number(item.oldPrice)}→${Number(item.price)}</span>`
+          : "";
+        const rechTag = item.priceRecharge
+          ? `<span class="tag-mini tag-gold">Oor/Org: ${Number(item.priceRecharge)} ${escapeHtml(cur)}</span>`
+          : "";
+        return `
+        <div class="prod-row ${item.hidden ? "is-hidden" : ""}" data-bucket="${bucket}" data-id="${escapeHtml(item.id)}">
+          <div class="prod-thumb">
+            <img src="${escapeHtml(assetUrl(item.image))}" alt="${escapeHtml(item.name)}" loading="lazy" />
+          </div>
+
+          <div class="prod-info">
+            <div class="prod-title-line">
+              <h4>${escapeHtml(item.name)}</h4>
+              <span class="tag-mini tag-purple">${escapeHtml(sectionLabel)}</span>
+              <span class="tag-mini ${item.era === "FF 2019" ? "tag-gold" : "tag-cyan"}">${escapeHtml(item.era)}</span>
+              ${rechTag}
+              ${promoTag}
+              ${item.hidden ? `<span class="tag-mini tag-red">MASQUÉ</span>` : ""}
+              ${item.inStock === false ? `<span class="tag-mini tag-gold">SUR COMMANDE</span>` : ""}
+            </div>
+            <p class="prod-sub">${escapeHtml(item.desc || item.bonus || item.codePreview || "")}</p>
+          </div>
+
+          <div class="inline-price">
+            <input type="number" step="0.5" min="0" value="${Number(item.price)}" data-quick-price="${escapeHtml(item.id)}" aria-label="Prix" />
+            <span>${escapeHtml(cur)}</span>
+            <button type="button" class="inline-save-btn" data-save-price="${escapeHtml(item.id)}" data-bucket="${bucket}" title="Enregistrer prix">✓</button>
+          </div>
+
+          <div class="row-actions">
+            <button type="button" class="icon-btn ${featured ? "active-star" : ""}" data-toggle-star="${escapeHtml(item.id)}" data-bucket="${bucket}" title="Spotlight Carousel">★</button>
+            <button type="button" class="icon-btn" data-toggle-hide="${escapeHtml(item.id)}" data-bucket="${bucket}" title="${item.hidden ? "Afficher" : "Masquer"}">${item.hidden ? "Afficher" : "Masquer"}</button>
+            <button type="button" class="icon-btn" data-edit-prod="${escapeHtml(item.id)}" data-bucket="${bucket}">Modifier</button>
+            <button type="button" class="icon-btn danger" data-del-prod="${escapeHtml(item.id)}" data-bucket="${bucket}" title="Supprimer">×</button>
+          </div>
+        </div>
+      `;
+      })
+      .join("");
+  }
+
+  function renderTextEditor() {
+    const wrap = document.getElementById("text-editor-groups");
+    const dict = (state.data.translations && state.data.translations[state.editLang]) || {};
+    const isRtl = state.editLang === "ar";
+
+    wrap.innerHTML = TEXT_FIELD_GROUPS.map(
+      (grp) => `
+      <section class="card-box">
+        <h4>${escapeHtml(grp.title)}</h4>
+        ${grp.fields
+          .map((f) => {
+            const val = dict[f.key] || "";
+            if (f.multiline) {
+              return `
+                <div class="field">
+                  <label for="txt-${f.key}">${escapeHtml(f.label)}</label>
+                  <textarea id="txt-${f.key}" data-text-key="${f.key}" rows="2" dir="${isRtl ? "rtl" : "ltr"}">${escapeHtml(val)}</textarea>
+                </div>
+              `;
+            }
+            return `
+              <div class="field">
+                <label for="txt-${f.key}">${escapeHtml(f.label)}</label>
+                <input type="text" id="txt-${f.key}" data-text-key="${f.key}" value="${escapeHtml(val)}" dir="${isRtl ? "rtl" : "ltr"}" />
+              </div>
+            `;
+          })
+          .join("")}
+      </section>
+    `
+    ).join("");
+  }
+
+  function renderReviewsAndFaqs() {
+    const usersCountEl = document.getElementById("sb-count-users");
+    if (usersCountEl) usersCountEl.textContent = (state.users || []).length;
+
+    const usersList = document.getElementById("staff-users-list");
+    if (usersList) {
+      if (!state.users || !state.users.length) {
+        usersList.innerHTML = `<div class="mini-editor-card" style="color:var(--muted);text-align:center;">Aucun client inscrit pour le moment.</div>`;
+      } else {
+        usersList.innerHTML = state.users
+          .map(
+            (u) => `
+          <div class="mini-editor-card">
+            <div class="mini-editor-head">
+              <strong>${escapeHtml(u.name)}</strong>
+              <span class="tag-mini tag-gold">${(u.orders || []).length} cmd</span>
+            </div>
+            <div class="prod-sub">Contact : ${escapeHtml(u.identifier)} • UID : ${escapeHtml(u.uid || "Non défini")}</div>
+          </div>
+        `
+          )
+          .join("");
+      }
+    }
+
+    const faqList = document.getElementById("staff-faqs-list");
+    faqList.innerHTML = (state.data.faqs || [])
+      .map(
+        (f, i) => `
+      <div class="mini-editor-card" data-faq-idx="${i}">
+        <div class="mini-editor-head">
+          <strong>Question #${i + 1}</strong>
+          <button type="button" class="icon-btn danger" data-del-faq="${i}">Supprimer</button>
+        </div>
+        <div class="field"><label>Question</label><input type="text" data-faq-field="q" value="${escapeHtml(f.q)}" /></div>
+        <div class="field"><label>Réponse</label><textarea rows="2" data-faq-field="a">${escapeHtml(f.a)}</textarea></div>
+      </div>
+    `
+      )
+      .join("");
+  }
+
+  function renderSettings() {
+    const cfg = state.data.config || {};
+    document.getElementById("cfg-brand").value = cfg.brandName || "9ahwaji Store";
+    document.getElementById("cfg-wa-display").value = cfg.whatsappDisplay || "+216 27 844 449";
+    document.getElementById("cfg-currency").value = cfg.currency || "DT";
+    document.getElementById("cfg-delivery").value = cfg.deliveryTime || "1 – 5 min";
+
+    const pf = cfg.portfolio || {};
+    const pfUrlEl = document.getElementById("pf-cfg-url");
+    if (pfUrlEl) pfUrlEl.value = pf.portfolioUrl || "";
+    const sbPfLink = document.getElementById("sidebar-portfolio-link");
+    if (sbPfLink) {
+      if (pf.portfolioUrl) {
+        sbPfLink.href = pf.portfolioUrl;
+        sbPfLink.classList.remove("hidden");
+      } else {
+        sbPfLink.classList.add("hidden");
+      }
+    }
+    const pfName = document.getElementById("pf-cfg-name");
+    if (pfName) {
+      pfName.value = pf.creatorName || "9AHWAJI X";
+      document.getElementById("pf-cfg-ig").value =
+        pf.instagramUrl || "https://www.instagram.com/mohamedxixi1?cnvx=MXQ3N2hpM3NrYmR6NQ%3D%3D&utm_source=qr";
+      document.getElementById("pf-cfg-tt").value = pf.tiktokUrl || "https://www.tiktok.com/@mohamedxixi";
+      const dcEl = document.getElementById("pf-cfg-dc");
+      if (dcEl) dcEl.value = pf.discordUrl || "https://discord.gg/ZfwSKbhXDu";
+      document.getElementById("pf-cfg-yt").value = pf.youtubeUrl || "https://www.youtube.com/@9ahawajiyt";
+      document.getElementById("pf-cfg-fb").value =
+        pf.facebookUrl || "https://www.facebook.com/mohamed.ksiksi001?mibextid=wwXIfr&mibextid=wwXIfr";
+    }
+  }
+
+  // =========================================================================
+  // Product Modal (Add / Edit)
+  // =========================================================================
+  function renderAssetGallery(selectedUrl) {
+    const gal = document.getElementById("asset-gallery");
+    gal.innerHTML = state.assets
+      .map(
+        (url) => `
+      <button type="button" class="gallery-item ${assetUrl(url) === assetUrl(selectedUrl) ? "selected" : ""}" data-pick-asset="${escapeHtml(assetUrl(url))}" title="${escapeHtml(assetUrl(url))}">
+        <img src="${escapeHtml(assetUrl(url))}" alt="" loading="lazy" />
+      </button>
+    `
+      )
+      .join("");
+  }
+
+  function openProductModal(bucket = null, id = null) {
+    const isEdit = Boolean(bucket && id);
+    let item = null;
+    if (isEdit) {
+      item = (state.data[bucket] || []).find((p) => p.id === id);
+      if (!item) return;
+    }
+
+    document.getElementById("prod-modal-title").textContent = isEdit ? `Modifier : ${item.name}` : "Ajouter un Nouveau Produit";
+    document.getElementById("p-id").value = isEdit ? item.id : "";
+    document.getElementById("p-orig-bucket").value = isEdit ? bucket : "";
+
+    let sectionVal = "og2019";
+    if (isEdit) {
+      if (bucket === "diamonds") {
+        sectionVal = item.special ? "diamonds_special" : item.era === "FF 2019" ? "diamonds_2019" : "diamonds_2026";
+      } else if (bucket === "codes") {
+        sectionVal = "codes";
+      } else {
+        sectionVal = item.subcat || "og2019";
+      }
+    }
+
+    document.getElementById("p-section").value = sectionVal;
+    document.getElementById("p-era").value = isEdit ? item.era || "FF 2019" : "FF 2019";
+    document.getElementById("p-name").value = isEdit ? item.name || "" : "";
+    document.getElementById("p-price").value = isEdit ? Number(item.price) : 25;
+    document.getElementById("p-price-recharge").value = isEdit && item.priceRecharge ? Number(item.priceRecharge) : "";
+    document.getElementById("p-old-price").value = isEdit && item.oldPrice ? Number(item.oldPrice) : "";
+    document.getElementById("p-tag").value = isEdit ? item.tag || "" : "";
+    document.getElementById("p-badge").value = isEdit ? item.rarity || item.badge || item.bonus || "" : "NOUVEAU";
+    document.getElementById("p-badge-color").value = isEdit ? item.rarityClass || "rarity-gold" : "rarity-gold";
+    document.getElementById("p-media-mode").value = isEdit ? item.mediaMode || "cover" : "cover";
+    document.getElementById("p-amount").value = isEdit ? item.amount || "" : "";
+    document.getElementById("p-code-preview").value = isEdit ? item.codePreview || "" : "";
+    document.getElementById("p-desc").value = isEdit ? item.desc || "" : "";
+    document.getElementById("p-specs").value = isEdit && Array.isArray(item.specs) ? item.specs.join("\n") : "";
+
+    const imgUrl = assetUrl(isEdit ? item.image : state.assets[0] || "/assets/logo.jpg");
+    document.getElementById("p-image").value = imgUrl;
+    document.getElementById("p-img-preview").src = imgUrl;
+    renderAssetGallery(imgUrl);
+    document.getElementById("asset-gallery").classList.add("hidden");
+
+    document.getElementById("p-visible").checked = isEdit ? !item.hidden : true;
+    document.getElementById("p-instock").checked = isEdit ? item.inStock !== false : true;
+    document.getElementById("p-spotlight").checked = isEdit ? isProductFeatured(item.id) : false;
+
+    document.getElementById("prod-modal-backdrop").classList.add("open");
+    document.getElementById("prod-modal-backdrop").setAttribute("aria-hidden", "false");
+  }
+
+  function closeProductModal() {
+    document.getElementById("prod-modal-backdrop").classList.remove("open");
+    document.getElementById("prod-modal-backdrop").setAttribute("aria-hidden", "true");
+  }
+
+  async function handleSaveProduct(e) {
+    e.preventDefault();
+    const existingId = document.getElementById("p-id").value.trim();
+    const origBucket = document.getElementById("p-orig-bucket").value.trim();
+    const section = document.getElementById("p-section").value;
+
+    let targetBucket = "skins";
+    let subcat = section;
+    let special = false;
+    if (section.startsWith("diamonds")) {
+      targetBucket = "diamonds";
+      special = section === "diamonds_special";
+    } else if (section === "codes") {
+      targetBucket = "codes";
+    }
+
+    const name = document.getElementById("p-name").value.trim();
+    const era = document.getElementById("p-era").value;
+    const price = parseFloat(document.getElementById("p-price").value);
+    const priceRechRaw = document.getElementById("p-price-recharge").value.trim();
+    const priceRecharge = priceRechRaw ? parseFloat(priceRechRaw) : null;
+    const oldPriceRaw = document.getElementById("p-old-price").value.trim();
+    const oldPrice = oldPriceRaw ? parseFloat(oldPriceRaw) : null;
+    const badge = document.getElementById("p-badge").value.trim();
+    const rarityClass = document.getElementById("p-badge-color").value;
+    const mediaMode = document.getElementById("p-media-mode").value;
+    const tag = document.getElementById("p-tag").value;
+    const amount = document.getElementById("p-amount").value.trim();
+    const codePreview = document.getElementById("p-code-preview").value.trim();
+    const desc = document.getElementById("p-desc").value.trim();
+    const specs = document
+      .getElementById("p-specs")
+      .value.split("\n")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const image = assetUrl(document.getElementById("p-image").value.trim() || "/assets/logo.jpg");
+    const hidden = !document.getElementById("p-visible").checked;
+    const inStock = document.getElementById("p-instock").checked;
+    const spotlight = document.getElementById("p-spotlight").checked;
+
+    if (!name || Number.isNaN(price)) {
+      toast("Veuillez indiquer un nom et un prix valide.", true);
+      return;
+    }
+
+    const id = existingId || `prod-${Date.now().toString(36)}`;
+    const existingItem =
+      existingId && origBucket ? (state.data[origBucket] || []).find((p) => p.id === existingId) : null;
+    const record = {
+      id,
+      era,
+      name,
+      price,
+      image,
+      mediaMode,
+      desc,
+      hidden,
+      inStock
+    };
+    if (priceRecharge && priceRecharge > 0) record.priceRecharge = priceRecharge;
+    if (oldPrice && oldPrice > price) record.oldPrice = oldPrice;
+    if (tag) record.tag = tag;
+    if (specs.length) record.specs = specs;
+    if (existingItem && Array.isArray(existingItem.apps) && existingItem.apps.length) {
+      record.apps = [...existingItem.apps];
+    }
+
+    if (targetBucket === "diamonds") {
+      record.category = "diamonds";
+      record.special = special;
+      record.amount = amount || name;
+      record.bonus = badge || "Instant";
+    } else if (targetBucket === "codes") {
+      record.category = "codes";
+      record.badge = badge || "INSTANT CODE";
+      record.codePreview = codePreview || `9HWJ-${id.slice(-4).toUpperCase()}-XXXX`;
+    } else {
+      record.subcat = subcat;
+      record.rarity = badge || "RARE";
+      record.rarityClass = rarityClass;
+      if (!record.specs) record.specs = [`Version : ${era}`, "Livraison rapide via WhatsApp"];
+    }
+
+    // Remove from old bucket if category changed
+    if (existingId && origBucket && origBucket !== targetBucket) {
+      state.data[origBucket] = (state.data[origBucket] || []).filter((p) => p.id !== existingId);
+    }
+
+    if (!Array.isArray(state.data[targetBucket])) state.data[targetBucket] = [];
+    const idx = state.data[targetBucket].findIndex((p) => p.id === id);
+    if (idx >= 0) {
+      state.data[targetBucket][idx] = record;
+    } else {
+      state.data[targetBucket].unshift(record);
+    }
+
+    setProductFeatured(record, spotlight && !hidden);
+
+    try {
+      await persistStore(existingId ? `"${name}" mis à jour en direct ✓` : `"${name}" ajouté au Store ✓`);
+      closeProductModal();
+      renderStats();
+      renderProducts();
+    } catch (err) {
+      toast(err.message, true);
+    }
+  }
+
+  // =========================================================================
+  // Tab Switching & Events
+  // =========================================================================
+  function switchTab(tab) {
+    state.activeTab = tab;
+    const titles = {
+      products: "Gestion des Produits & Prix",
+      orders: "Commandes Reçues du Store",
+      texts: "Modifier les Textes du Site (Klem)",
+      reviews: "Clients Inscrits & FAQ",
+      settings: "Paramètres Store & Sécurité"
+    };
+    document.getElementById("topbar-title").textContent = titles[tab] || "Staff App";
+
+    document.querySelectorAll(".nav-tab").forEach((b) => {
+      b.classList.toggle("active", b.dataset.tab === tab);
+    });
+    document.querySelectorAll(".panel").forEach((p) => {
+      p.classList.toggle("active", p.id === `panel-${tab}`);
+    });
+
+    if (tab === "orders" && state.token) {
+      api("/api/staff/orders")
+        .then((res) => {
+          state.orders = res.orders || [];
+          renderOrders();
+        })
+        .catch(() => {});
+    } else if (tab === "reviews" && state.token) {
+      api("/api/staff/users")
+        .then((res) => {
+          state.users = res.users || [];
+          renderReviewsAndFaqs();
+        })
+        .catch(() => {});
+    }
+  }
+
+  function bindEvents() {
+    // Login
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const pwEl = document.getElementById("login-password");
+      const errEl = document.getElementById("login-error");
+      errEl.textContent = "";
+      try {
+        const res = await api("/api/auth/login", {
+          method: "POST",
+          body: JSON.stringify({ password: pwEl.value })
+        });
+        state.token = res.token;
+        localStorage.setItem(TOKEN_KEY, res.token);
+        pwEl.value = "";
+        await enterApp();
+        toast("Bienvenue dans 9ahwaji Staff App ✓");
+      } catch (err) {
+        errEl.textContent = err.message;
+      }
+    });
+
+    document.getElementById("logout-btn").addEventListener("click", logout);
+
+    // Navigation Tabs
+    document.querySelectorAll(".nav-tab").forEach((btn) => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+
+    // Topbar actions
+    document.getElementById("quick-add-product-btn").addEventListener("click", () => openProductModal());
+    document.getElementById("copy-store-url-btn").addEventListener("click", async () => {
+      const storeUrl = `${window.location.origin}/`;
+      const ok = await copyToClipboard(storeUrl);
+      toast(ok ? `Lien copié : ${storeUrl}` : storeUrl);
+    });
+
+    // Category filter & search
+    document.getElementById("staff-cat-filters").addEventListener("click", (e) => {
+      const chip = e.target.closest("[data-cat]");
+      if (!chip) return;
+      state.catFilter = chip.dataset.cat;
+      document.querySelectorAll("#staff-cat-filters .chip").forEach((c) => c.classList.toggle("active", c === chip));
+      renderProducts();
+    });
+
+    document.getElementById("staff-search").addEventListener("input", (e) => {
+      state.search = e.target.value;
+      renderProducts();
+    });
+
+    // Product Row Delegated Actions
+    document.getElementById("staff-products-list").addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && e.target.matches("[data-quick-price]")) {
+        e.preventDefault();
+        const row = e.target.closest(".prod-row");
+        const saveBtn = row && row.querySelector("[data-save-price]");
+        if (saveBtn) saveBtn.click();
+      }
+    });
+
+    document.getElementById("staff-products-list").addEventListener("click", async (e) => {
+      const savePriceBtn = e.target.closest("[data-save-price]");
+      if (savePriceBtn) {
+        const id = savePriceBtn.dataset.savePrice;
+        const bucket = savePriceBtn.dataset.bucket;
+        const input = document.querySelector(`[data-quick-price="${CSS.escape(id)}"]`);
+        const val = parseFloat(input.value);
+        if (Number.isNaN(val) || val < 0) return toast("Prix invalide", true);
+        const target = (state.data[bucket] || []).find((p) => p.id === id);
+        if (!target) return;
+        target.price = val;
+        try {
+          await persistStore(`Prix de "${target.name}" → ${val.toFixed(1)} ${state.data.config.currency} ✓`);
+          renderProducts();
+        } catch (err) {
+          toast(err.message, true);
+        }
+        return;
+      }
+
+      const starBtn = e.target.closest("[data-toggle-star]");
+      if (starBtn) {
+        const id = starBtn.dataset.toggleStar;
+        const bucket = starBtn.dataset.bucket;
+        const target = (state.data[bucket] || []).find((p) => p.id === id);
+        if (!target) return;
+        const next = !isProductFeatured(id);
+        setProductFeatured(target, next);
+        try {
+          await persistStore(next ? `"${target.name}" ajouté au Spotlight ✓` : `"${target.name}" retiré du Spotlight`);
+          renderStats();
+          renderProducts();
+        } catch (err) {
+          toast(err.message, true);
+        }
+        return;
+      }
+
+      const hideBtn = e.target.closest("[data-toggle-hide]");
+      if (hideBtn) {
+        const id = hideBtn.dataset.toggleHide;
+        const bucket = hideBtn.dataset.bucket;
+        const target = (state.data[bucket] || []).find((p) => p.id === id);
+        if (!target) return;
+        target.hidden = !target.hidden;
+        if (target.hidden) setProductFeatured(target, false);
+        try {
+          await persistStore(target.hidden ? `"${target.name}" masqué du Store` : `"${target.name}" visible sur le Store ✓`);
+          renderStats();
+          renderProducts();
+        } catch (err) {
+          toast(err.message, true);
+        }
+        return;
+      }
+
+      const editBtn = e.target.closest("[data-edit-prod]");
+      if (editBtn) {
+        openProductModal(editBtn.dataset.bucket, editBtn.dataset.editProd);
+        return;
+      }
+
+      const delBtn = e.target.closest("[data-del-prod]");
+      if (delBtn) {
+        const id = delBtn.dataset.delProd;
+        const bucket = delBtn.dataset.bucket;
+        const target = (state.data[bucket] || []).find((p) => p.id === id);
+        if (!target) return;
+        if (!confirm(`Supprimer définitivement "${target.name}" du store ?`)) return;
+        state.data[bucket] = (state.data[bucket] || []).filter((p) => p.id !== id);
+        setProductFeatured(target, false);
+        try {
+          await persistStore(`"${target.name}" supprimé ✓`);
+          renderStats();
+          renderProducts();
+        } catch (err) {
+          toast(err.message, true);
+        }
+      }
+    });
+
+    // Product Modal controls
+    document.getElementById("prod-modal-close").addEventListener("click", closeProductModal);
+    document.getElementById("prod-cancel-btn").addEventListener("click", closeProductModal);
+    document.getElementById("prod-modal-backdrop").addEventListener("click", (e) => {
+      if (e.target.id === "prod-modal-backdrop") closeProductModal();
+    });
+    document.getElementById("prod-form").addEventListener("submit", handleSaveProduct);
+
+    document.getElementById("p-image").addEventListener("input", (e) => {
+      document.getElementById("p-img-preview").src = assetUrl(e.target.value.trim() || "/assets/logo.jpg");
+    });
+
+    document.getElementById("toggle-gallery-btn").addEventListener("click", () => {
+      document.getElementById("asset-gallery").classList.toggle("hidden");
+    });
+
+    document.getElementById("asset-gallery").addEventListener("click", (e) => {
+      const item = e.target.closest("[data-pick-asset]");
+      if (!item) return;
+      const url = item.dataset.pickAsset;
+      document.getElementById("p-image").value = url;
+      document.getElementById("p-img-preview").src = url;
+      renderAssetGallery(url);
+    });
+
+    // Direct Image Upload
+    document.getElementById("p-image-file").addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async () => {
+        try {
+          toast("Upload de l'image en cours...");
+          const res = await api("/api/upload", {
+            method: "POST",
+            body: JSON.stringify({ filename: file.name, dataUrl: reader.result })
+          });
+          if (res.url) {
+            state.assets.unshift(res.url);
+            document.getElementById("p-image").value = res.url;
+            document.getElementById("p-img-preview").src = res.url;
+            renderAssetGallery(res.url);
+            toast("Image uploadée ✓");
+          }
+        } catch (err) {
+          toast(err.message, true);
+        } finally {
+          e.target.value = "";
+        }
+      };
+      reader.readAsDataURL(file);
+    });
+
+    // Text Editor Language Switch & Save
+    document.getElementById("text-lang-bar").addEventListener("click", (e) => {
+      const chip = e.target.closest("[data-edit-lang]");
+      if (!chip) return;
+      // Save current edits in memory before switching
+      collectCurrentTextsIntoState();
+      state.editLang = chip.dataset.editLang;
+      document.querySelectorAll("#text-lang-bar .chip").forEach((c) => c.classList.toggle("active", c === chip));
+      renderTextEditor();
+    });
+
+    document.getElementById("save-texts-btn").addEventListener("click", async () => {
+      collectCurrentTextsIntoState();
+      try {
+        await persistStore(`Textes (${state.editLang.toUpperCase()}) publiés sur le Store ✓`);
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+
+    // Orders Controls
+    const refOrdersBtn = document.getElementById("refresh-orders-btn");
+    if (refOrdersBtn) {
+      refOrdersBtn.addEventListener("click", async () => {
+        try {
+          const res = await api("/api/staff/orders");
+          state.orders = res.orders || [];
+          renderOrders();
+          toast("Commandes actualisées ✓");
+        } catch (err) {
+          toast(err.message, true);
+        }
+      });
+    }
+
+    const ordersListEl = document.getElementById("staff-orders-list");
+    if (ordersListEl) {
+      ordersListEl.addEventListener("change", async (e) => {
+        const sel = e.target.closest("[data-order-status]");
+        if (!sel) return;
+        const orderId = sel.dataset.orderStatus;
+        const status = sel.value;
+        try {
+          await api("/api/staff/orders", {
+            method: "PUT",
+            body: JSON.stringify({ orderId, status })
+          });
+          const target = state.orders.find((o) => o.orderId === orderId);
+          if (target) target.status = status;
+          renderOrders();
+          toast(`Commande ${orderId} → ${status} ✓`);
+        } catch (err) {
+          toast(err.message, true);
+        }
+      });
+
+      ordersListEl.addEventListener("click", async (e) => {
+        const copyBtn = e.target.closest("[data-copy-uid]");
+        if (copyBtn) {
+          const uid = copyBtn.dataset.copyUid;
+          if (uid) {
+            await copyToClipboard(uid);
+            toast(`UID copié : ${uid}`);
+          }
+          return;
+        }
+        const delBtn = e.target.closest("[data-del-order]");
+        if (delBtn) {
+          const orderId = delBtn.dataset.delOrder;
+          if (!confirm(`Supprimer la commande ${orderId} ?`)) return;
+          try {
+            await api("/api/staff/orders", {
+              method: "DELETE",
+              body: JSON.stringify({ orderId })
+            });
+            state.orders = state.orders.filter((o) => o.orderId !== orderId);
+            renderOrders();
+            toast(`Commande ${orderId} supprimée ✓`);
+          } catch (err) {
+            toast(err.message, true);
+          }
+        }
+      });
+    }
+
+    // Clients & FAQs
+    const refUsersBtn = document.getElementById("refresh-users-btn");
+    if (refUsersBtn) {
+      refUsersBtn.addEventListener("click", async () => {
+        try {
+          const res = await api("/api/staff/users");
+          state.users = res.users || [];
+          renderReviewsAndFaqs();
+          toast("Liste des clients actualisée ✓");
+        } catch (err) {
+          toast(err.message, true);
+        }
+      });
+    }
+
+    document.getElementById("add-faq-btn").addEventListener("click", () => {
+      collectReviewsAndFaqsIntoState();
+      if (!Array.isArray(state.data.faqs)) state.data.faqs = [];
+      state.data.faqs.push({
+        q: "Nouvelle question ?",
+        a: "Réponse claire pour vos clients."
+      });
+      renderReviewsAndFaqs();
+    });
+
+    document.getElementById("staff-faqs-list").addEventListener("click", (e) => {
+      const del = e.target.closest("[data-del-faq]");
+      if (!del) return;
+      collectReviewsAndFaqsIntoState();
+      if (!Array.isArray(state.data.faqs)) state.data.faqs = [];
+      state.data.faqs.splice(Number(del.dataset.delFaq), 1);
+      renderReviewsAndFaqs();
+    });
+
+    document.getElementById("save-reviews-btn").addEventListener("click", async () => {
+      collectReviewsAndFaqsIntoState();
+      try {
+        await persistStore("FAQ publiée sur le Store ✓");
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+
+    // Settings Form
+    document.getElementById("settings-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const brandName = document.getElementById("cfg-brand").value.trim();
+      const waDisp = document.getElementById("cfg-wa-display").value.trim();
+      const waRaw = waDisp.replace(/[^0-9]/g, "");
+      const currency = document.getElementById("cfg-currency").value.trim() || "DT";
+      const deliveryTime = document.getElementById("cfg-delivery").value.trim() || "1 – 5 min";
+
+      if (waRaw.length < 8) return toast("Numéro WhatsApp invalide", true);
+
+      state.data.config.brandName = brandName;
+      state.data.config.whatsappDisplay = waDisp;
+      state.data.config.whatsappNumberRaw = waRaw;
+      state.data.config.currency = currency;
+      state.data.config.deliveryTime = deliveryTime;
+
+      try {
+        await persistStore("Paramètres du Store enregistrés et appliqués ✓");
+        renderProducts();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+
+    // Portfolio & Socials Form
+    const pfForm = document.getElementById("portfolio-form");
+    if (pfForm) {
+      pfForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        state.data.config.portfolio = {
+          ...(state.data.config.portfolio || {}),
+          portfolioUrl: (document.getElementById("pf-cfg-url")?.value || "").trim(),
+          creatorName: document.getElementById("pf-cfg-name").value.trim() || "9AHWAJI X",
+          instagramUrl: document.getElementById("pf-cfg-ig").value.trim(),
+          tiktokUrl: document.getElementById("pf-cfg-tt").value.trim(),
+          discordUrl: (document.getElementById("pf-cfg-dc")?.value || "").trim(),
+          youtubeUrl: document.getElementById("pf-cfg-yt").value.trim(),
+          facebookUrl: document.getElementById("pf-cfg-fb").value.trim()
+        };
+        try {
+          await persistStore("Portfolio & Réseaux Sociaux publiés ✓");
+          renderSettings();
+        } catch (err) {
+          toast(err.message, true);
+        }
+      });
+    }
+
+    // Password Change
+    document.getElementById("password-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const currentPassword = document.getElementById("pw-current").value;
+      const newPassword = document.getElementById("pw-new").value;
+      try {
+        const res = await api("/api/auth/password", {
+          method: "POST",
+          body: JSON.stringify({ currentPassword, newPassword })
+        });
+        if (res.token) {
+          state.token = res.token;
+          localStorage.setItem(TOKEN_KEY, res.token);
+        }
+        document.getElementById("pw-current").value = "";
+        document.getElementById("pw-new").value = "";
+        toast("Mot de passe Staff mis à jour ✓");
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+
+    // Export JSON Backup
+    document.getElementById("export-json-btn").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(state.data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `9ahwaji-store-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    // Reset Catalog
+    document.getElementById("reset-store-btn").addEventListener("click", async () => {
+      if (!confirm("Réinitialiser tous les produits et textes aux valeurs d'origine ?")) return;
+      try {
+        const res = await api("/api/store/reset", { method: "POST" });
+        state.data = res.data;
+        renderAll();
+        toast("Catalogue réinitialisé ✓");
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeProductModal();
+    });
+  }
+
+  function collectCurrentTextsIntoState() {
+    if (!state.data.translations[state.editLang]) state.data.translations[state.editLang] = {};
+    document.querySelectorAll("[data-text-key]").forEach((el) => {
+      const key = el.getAttribute("data-text-key");
+      state.data.translations[state.editLang][key] = el.value;
+    });
+  }
+
+  function collectReviewsAndFaqsIntoState() {
+    const faqCards = document.querySelectorAll("#staff-faqs-list [data-faq-idx]");
+    if (faqCards.length || document.getElementById("staff-faqs-list").children.length === 0) {
+      state.data.faqs = Array.from(faqCards).map((card) => ({
+        q: card.querySelector('[data-faq-field="q"]').value.trim(),
+        a: card.querySelector('[data-faq-field="a"]').value.trim()
+      }));
+    }
+  }
+
+  bindEvents();
+  checkAuthAndBoot();
+})();

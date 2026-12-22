@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="fr" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>9ahwaji Staff App — Gestion Produits &amp; Textes du Store</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#08090C" />
+  <link rel="icon" type="image/jpeg" href="../assets/logo.jpg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800&family=Chakra+Petch:wght@600;700&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./staff.css?v=5" />
+</head>
+<body>
+  <!-- Staff Login Gate -->
+  <section class="login-screen" id="login-screen">
+    <div class="login-card">
+      <div class="login-logo">
+        <img src="../assets/logo.jpg" alt="9ahwaji Store Logo" />
+      </div>
+      <h1>9AHWAJI <span>STAFF APP</span></h1>
+      <p>Espace privé de gestion des produits, prix, promos et textes du store.</p>
+
+      <form id="login-form" class="login-form">
+        <div class="field">
+          <label for="login-password">Mot de passe Staff</label>
+          <input type="password" id="login-password" placeholder="Entrez le mot de passe..." autocomplete="current-password" required />
+        </div>
+        <div class="login-error" id="login-error" role="alert"></div>
+        <button type="submit" class="sbtn sbtn-gold sbtn-full" id="login-submit-btn">Se connecter au Staff App</button>
+      </form>
+
+      <div class="login-footer">
+        <a href="/" class="link-muted">← Retour au Store Public</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Staff App Shell -->
+  <div class="app-shell hidden" id="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <div class="sb-logo"><img src="../assets/logo.jpg" alt="9H" /></div>
+        <div>
+          <strong>9AHWAJI <span>STAFF</span></strong>
+          <small class="live-status"><span class="dot"></span> Live Sync</small>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav" role="tablist">
+        <button type="button" class="nav-tab active" data-tab="products">
+          <span>Produits &amp; Prix</span>
+          <em class="nav-badge" id="sb-count-products">0</em>
+        </button>
+        <button type="button" class="nav-tab" data-tab="orders">
+          <span>Commandes</span>
+          <em class="nav-badge" id="sb-count-orders">0</em>
+        </button>
+        <button type="button" class="nav-tab" data-tab="texts">
+          <span>Textes &amp; Klem</span>
+        </button>
+        <button type="button" class="nav-tab" data-tab="reviews">
+          <span>Clients &amp; FAQ</span>
+          <em class="nav-badge" id="sb-count-users">0</em>
+        </button>
+        <button type="button" class="nav-tab" data-tab="settings">
+          <span>Paramètres</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-bottom">
+        <a href="/" target="_blank" rel="noopener noreferrer" class="sbtn sbtn-outline sbtn-full">↗ Voir le Store Live</a>
+        <a href="#" id="sidebar-portfolio-link" target="_blank" rel="noopener noreferrer" class="sbtn sbtn-outline sbtn-full hidden">↗ Voir Portfolio</a>
+        <button type="button" class="sbtn sbtn-ghost sbtn-full" id="logout-btn">Déconnexion</button>
+      </div>
+    </aside>
+
+    <!-- Workspace Main -->
+    <div class="workspace">
+      <header class="topbar">
+        <div class="topbar-left">
+          <h2 id="topbar-title">Gestion des Produits</h2>
+          <span class="sync-timestamp" id="sync-timestamp">Synchronisé</span>
+        </div>
+        <div class="topbar-actions">
+          <button type="button" class="sbtn sbtn-outline sbtn-sm" id="copy-store-url-btn">Copier Lien Store</button>
+          <button type="button" class="sbtn sbtn-gold sbtn-sm" id="quick-add-product-btn">+ Nouveau Produit</button>
+        </div>
+      </header>
+
+      <!-- Mobile Tab Bar -->
+      <div class="mobile-tabs">
+        <button type="button" class="nav-tab active" data-tab="products">Produits</button>
+        <button type="button" class="nav-tab" data-tab="orders">Commandes</button>
+        <button type="button" class="nav-tab" data-tab="texts">Textes</button>
+        <button type="button" class="nav-tab" data-tab="reviews">Clients/FAQ</button>
+        <button type="button" class="nav-tab" data-tab="settings">Config</button>
+      </div>
+
+      <!-- TAB 1: PRODUCTS -->
+      <main class="panel active" id="panel-products">
+        <div class="stats-grid">
+          <div class="stat-card">
+            <span class="stat-label">Total Produits</span>
+            <strong id="stat-total">0</strong>
+          </div>
+          <div class="stat-card stat-cyan">
+            <span class="stat-label">Diamonds &amp; Recharges</span>
+            <strong id="stat-diamonds">0</strong>
+          </div>
+          <div class="stat-card stat-green">
+            <span class="stat-label">Codet &amp; Combos</span>
+            <strong id="stat-codes">0</strong>
+          </div>
+          <div class="stat-card stat-purple">
+            <span class="stat-label">Skinet, Armes &amp; Passes</span>
+            <strong id="stat-skins">0</strong>
+          </div>
+          <div class="stat-card stat-gold">
+            <span class="stat-label">Spotlight / Promos</span>
+            <strong id="stat-featured">0</strong>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <div class="filter-chips" id="staff-cat-filters">
+            <button type="button" class="chip active" data-cat="all">Tous</button>
+            <button type="button" class="chip" data-cat="diamonds">Diamonds &amp; Recharges</button>
+            <button type="button" class="chip" data-cat="codes">Codet &amp; Combos</button>
+            <button type="button" class="chip" data-cat="og2019">Skinet OG</button>
+            <button type="button" class="chip" data-cat="weapons">Armes Atributées</button>
+            <button type="button" class="chip" data-cat="megaluck">MegaLuck</button>
+            <button type="button" class="chip" data-cat="passes">Passes &amp; VIP</button>
+            <button type="button" class="chip" data-cat="montage">Montage</button>
+            <button type="button" class="chip" data-cat="hidden">Masqués</button>
+          </div>
+
+          <div class="search-wrap">
+            <input type="search" id="staff-search" placeholder="Rechercher un produit (nom, version, prix)..." />
+          </div>
+        </div>
+
+        <div class="products-list" id="staff-products-list"></div>
+      </main>
+
+      <!-- TAB 2: ORDERS (Connected live to Storefront Checkout) -->
+      <main class="panel" id="panel-orders">
+        <div class="panel-bar">
+          <div>
+            <h3>Commandes Reçues du Store</h3>
+            <p class="muted">Toutes les commandes passées sur le Store (invités &amp; clients connectés). Changez le statut pour mettre à jour le compte du client.</p>
+          </div>
+          <div class="lang-bar">
+            <button type="button" class="sbtn sbtn-outline sbtn-sm" id="refresh-orders-btn">↻ Actualiser Commandes</button>
+          </div>
+        </div>
+
+        <div class="orders-list" id="staff-orders-list"></div>
+      </main>
+
+      <!-- TAB 3: TEXTS & KLEM -->
+      <main class="panel" id="panel-texts">
+        <div class="panel-bar">
+          <div>
+            <h3>Modifier les Textes du Site (Klem el Store)</h3>
+            <p class="muted">Modifiez les titres, l'annonce en haut, les boutons et les descriptions — puis cliquez sur Enregistrer pour mettre à jour le lien client immédiatement.</p>
+          </div>
+          <div class="lang-bar" id="text-lang-bar">
+            <button type="button" class="chip active" data-edit-lang="en">EN (English)</button>
+            <button type="button" class="chip" data-edit-lang="tn">TN (Tounsi)</button>
+            <button type="button" class="chip" data-edit-lang="fr">FR (Français)</button>
+            <button type="button" class="chip" data-edit-lang="ar">عربي (Arabic)</button>
+          </div>
+        </div>
+
+        <div class="text-groups" id="text-editor-groups"></div>
+
+        <div class="sticky-save-bar">
+          <span class="muted">Les modifications s'appliquent en direct sur le store client dès l'enregistrement.</span>
+          <button type="button" class="sbtn sbtn-wa" id="save-texts-btn">Enregistrer &amp; Publier les Textes</button>
+        </div>
+      </main>
+
+      <!-- TAB 3: CLIENTS & FAQ -->
+      <main class="panel" id="panel-reviews">
+        <div class="two-col-grid">
+          <section class="card-box">
+            <div class="card-box-head">
+              <div>
+                <h3>Clients Inscrits sur le Store</h3>
+                <p class="muted">Comptes créés via le Login du Store (UID et commandes).</p>
+              </div>
+              <button type="button" class="sbtn sbtn-outline sbtn-sm" id="refresh-users-btn">↻ Actualiser</button>
+            </div>
+            <div class="stack-list" id="staff-users-list"></div>
+          </section>
+
+          <section class="card-box">
+            <div class="card-box-head">
+              <div>
+                <h3>Questions Fréquentes (FAQ)</h3>
+                <p class="muted">Réponses rapides pour rassurer vos clients.</p>
+              </div>
+              <button type="button" class="sbtn sbtn-gold sbtn-sm" id="add-faq-btn">+ Ajouter FAQ</button>
+            </div>
+            <div class="stack-list" id="staff-faqs-list"></div>
+          </section>
+        </div>
+
+        <div class="sticky-save-bar">
+          <span class="muted">N'oubliez pas d'enregistrer après modification de la FAQ.</span>
+          <button type="button" class="sbtn sbtn-wa" id="save-reviews-btn">Enregistrer la FAQ</button>
+        </div>
+      </main>
+
+      <!-- TAB 4: SETTINGS & SECURITY -->
+      <main class="panel" id="panel-settings">
+        <div class="two-col-grid">
+          <section class="card-box">
+            <h3>Configuration du Store</h3>
+            <p class="muted">Modifiez le numéro WhatsApp, le nom du store ou la devise — tous les boutons du site se mettent à jour automatiquement.</p>
+            <form id="settings-form" class="form-stack">
+              <div class="field">
+                <label for="cfg-brand">Nom du Store</label>
+                <input type="text" id="cfg-brand" required />
+              </div>
+              <div class="field">
+                <label for="cfg-wa-display">Numéro WhatsApp Officiel (affiché &amp; liens)</label>
+                <input type="text" id="cfg-wa-display" placeholder="+216 27 844 449" dir="ltr" required />
+                <small class="hint">Format international avec +216 (ex : +216 27 844 449)</small>
+              </div>
+              <div class="form-grid-2">
+                <div class="field">
+                  <label for="cfg-currency">Devise</label>
+                  <input type="text" id="cfg-currency" placeholder="DT" required />
+                </div>
+                <div class="field">
+                  <label for="cfg-delivery">Temps de livraison</label>
+                  <input type="text" id="cfg-delivery" placeholder="1 – 5 min" required />
+                </div>
+              </div>
+              <button type="submit" class="sbtn sbtn-wa">Enregistrer Paramètres</button>
+            </form>
+
+            <hr class="divider" />
+
+            <h3>Portfolio &amp; Réseaux Sociaux</h3>
+            <p class="muted">Ajoutez le lien de votre site Portfolio externe (GitHub Pages) et vos réseaux sociaux.</p>
+            <form id="portfolio-form" class="form-stack">
+              <div class="field">
+                <label for="pf-cfg-url">URL du Portfolio (ex: GitHub Pages)</label>
+                <input type="url" id="pf-cfg-url" dir="ltr" placeholder="https://username.github.io/9ahwaji-portfolio/" />
+                <small class="hint">Laissez vide pour masquer le bouton Portfolio sur le Store.</small>
+              </div>
+              <div class="field">
+                <label for="pf-cfg-name">Nom affiché sur le Portfolio</label>
+                <input type="text" id="pf-cfg-name" placeholder="MOHAMED KSIKSI" />
+              </div>
+              <div class="field">
+                <label for="pf-cfg-ig">Lien Instagram</label>
+                <input type="url" id="pf-cfg-ig" dir="ltr" />
+              </div>
+              <div class="field">
+                <label for="pf-cfg-tt">Lien TikTok</label>
+                <input type="url" id="pf-cfg-tt" dir="ltr" />
+              </div>
+              <div class="field">
+                <label for="pf-cfg-dc">Lien Discord Server</label>
+                <input type="url" id="pf-cfg-dc" dir="ltr" placeholder="https://discord.gg/ZfwSKbhXDu" />
+              </div>
+              <div class="field">
+                <label for="pf-cfg-yt">Lien YouTube (9ahawajiyt)</label>
+                <input type="url" id="pf-cfg-yt" dir="ltr" />
+              </div>
+              <div class="field">
+                <label for="pf-cfg-fb">Lien Facebook</label>
+                <input type="url" id="pf-cfg-fb" dir="ltr" />
+              </div>
+              <button type="submit" class="sbtn sbtn-purple">Enregistrer Portfolio &amp; Réseaux</button>
+            </form>
+          </section>
+
+          <section class="card-box">
+            <h3>Sécurité &amp; Sauvegarde</h3>
+            <p class="muted">Changez votre mot de passe Staff ou sauvegardez vos données.</p>
+            <form id="password-form" class="form-stack">
+              <div class="field">
+                <label for="pw-current">Mot de passe actuel</label>
+                <input type="password" id="pw-current" required />
+              </div>
+              <div class="field">
+                <label for="pw-new">Nouveau mot de passe</label>
+                <input type="password" id="pw-new" minlength="4" placeholder="Au moins 4 caractères" required />
+              </div>
+              <button type="submit" class="sbtn sbtn-gold">Changer le Mot de Passe</button>
+            </form>
+
+            <hr class="divider" />
+
+            <div class="backup-actions">
+              <button type="button" class="sbtn sbtn-outline" id="export-json-btn">Télécharger Backup JSON</button>
+              <button type="button" class="sbtn sbtn-danger" id="reset-store-btn">↺ Réinitialiser le Catalogue</button>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Add / Edit Product Modal -->
+  <div class="modal-backdrop" id="prod-modal-backdrop" aria-hidden="true">
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="prod-modal-title">
+      <div class="modal-head">
+        <h3 id="prod-modal-title">Modifier le Produit</h3>
+        <button type="button" class="close-x" id="prod-modal-close" aria-label="Fermer">&times;</button>
+      </div>
+
+      <form id="prod-form" class="modal-body">
+        <input type="hidden" id="p-id" />
+        <input type="hidden" id="p-orig-bucket" />
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="p-section">Section / Catégorie *</label>
+            <select id="p-section" required>
+              <option value="diamonds_2026">Diamonds FF 2026</option>
+              <option value="diamonds_2019">Diamonds FF 2019 (OG)</option>
+              <option value="diamonds_special">VIP 7d/30d &amp; Recharge Spéciale</option>
+              <option value="codes">Codet &amp; Combos Armes</option>
+              <option value="og2019">Skinet &amp; Bundles OG</option>
+              <option value="weapons">Armes Atributées</option>
+              <option value="megaluck">MegaLuck &amp; Collabs</option>
+              <option value="passes">Passes &amp; Abonnements VIP</option>
+              <option value="montage">Montage (CC, Topaz, Mobilador)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="p-era">Version Jeu *</label>
+            <select id="p-era" required>
+              <option value="FF 2019">FF 2019</option>
+              <option value="FF 2026">FF 2026</option>
+              <option value="FF 2019 & 2026">FF 2019 &amp; 2026</option>
+              <option value="Montage">Montage</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="p-name">Nom du Produit *</label>
+          <input type="text" id="p-name" placeholder="Ex : Top Criminal Azul / 583 Diamonds..." required />
+        </div>
+
+        <div class="form-grid-3">
+          <div class="field">
+            <label for="p-price">Prix D17 / Flouci (DT) *</label>
+            <input type="number" id="p-price" step="0.5" min="0" required />
+          </div>
+          <div class="field">
+            <label for="p-price-recharge">Prix Ooredoo / Orange (DT)</label>
+            <input type="number" id="p-price-recharge" step="0.5" min="0" placeholder="Optionnel (ex : 20)" />
+          </div>
+          <div class="field">
+            <label for="p-old-price">Ancien Prix Promo (Optionnel)</label>
+            <input type="number" id="p-old-price" step="0.5" min="0" placeholder="Ex : 80" />
+          </div>
+        </div>
+
+        <div class="form-grid-3">
+          <div class="field">
+            <label for="p-tag">Étiquette Promo</label>
+            <select id="p-tag">
+              <option value="">Aucune</option>
+              <option value="popular">MOST POPULAR</option>
+              <option value="best">BEST VALUE</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="p-badge">Badge / Rareté / Bonus</label>
+            <input type="text" id="p-badge" placeholder="Ex : MYTHIC OG / +52 Bonus / DANO ++" />
+          </div>
+          <div class="field">
+            <label for="p-badge-color">Couleur Badge</label>
+            <select id="p-badge-color">
+              <option value="rarity-gold">Or (Gold)</option>
+              <option value="rarity-cyan">Cyan (Bleu Néon)</option>
+              <option value="rarity-purple">Violet (Purple)</option>
+              <option value="rarity-red">Rouge (Crimson)</option>
+              <option value="rarity-green">Vert (Emerald)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="p-media-mode">Cadrage Image</label>
+            <select id="p-media-mode">
+              <option value="cover">16:9 Plein (Banners)</option>
+              <option value="contain">Complet + Fond Flouté (Portrait / Large)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="p-amount">Quantité / Texte Diamond (pour Diamonds)</label>
+            <input type="text" id="p-amount" placeholder="Ex : 583 Diamonds" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="p-code-preview">Aperçu Code (pour Codet)</label>
+          <input type="text" id="p-code-preview" placeholder="Ex : 9HWJ-SKIN-XXXX-2026" dir="ltr" />
+        </div>
+
+        <div class="field">
+          <label for="p-desc">Description</label>
+          <textarea id="p-desc" rows="2" placeholder="Courte description du produit..."></textarea>
+        </div>
+
+        <div class="field">
+          <label for="p-specs">Points clés / Caractéristiques (1 par ligne)</label>
+          <textarea id="p-specs" rows="3" placeholder="Ex :&#10;Dano ++&#10;Velocidade de disparo +&#10;Livraison rapide par UID"></textarea>
+        </div>
+
+        <!-- Image Upload + Asset Gallery Picker -->
+        <div class="field">
+          <label>Image du Produit *</label>
+          <div class="image-picker-top">
+            <div class="image-preview-box" id="p-img-preview-box">
+              <img id="p-img-preview" src="../assets/logo.jpg" alt="Preview" />
+            </div>
+            <div class="image-controls">
+              <input type="text" id="p-image" placeholder="/assets/IMG-20261220-WA0018.jpg" required />
+              <div class="upload-row">
+                <label class="sbtn sbtn-purple sbtn-sm upload-label">
+                  Uploader Nouvelle Image
+                  <input type="file" id="p-image-file" accept="image/jpeg,image/png,image/webp,image/gif" hidden />
+                </label>
+                <button type="button" class="sbtn sbtn-outline sbtn-sm" id="toggle-gallery-btn">Choisir dans Assets</button>
+              </div>
+              <small class="hint">Uploadez depuis PC/Téléphone ou choisissez parmi vos assets existants.</small>
+            </div>
+          </div>
+          <div class="asset-gallery hidden" id="asset-gallery"></div>
+        </div>
+
+        <div class="toggles-row">
+          <label class="toggle-item">
+            <input type="checkbox" id="p-visible" checked />
+            <span>Visible sur le Store</span>
+          </label>
+          <label class="toggle-item">
+            <input type="checkbox" id="p-instock" checked />
+            <span>En Stock (Disponible)</span>
+          </label>
+          <label class="toggle-item">
+            <input type="checkbox" id="p-spotlight" />
+            <span>Afficher dans Spotlight Carousel</span>
+          </label>
+        </div>
+
+        <div class="modal-foot">
+          <button type="button" class="sbtn sbtn-ghost" id="prod-cancel-btn">Annuler</button>
+          <button type="submit" class="sbtn sbtn-wa">Enregistrer &amp; Publier</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="staff-toasts" aria-live="polite"></div>
+
+  <script src="./staff.js?v=5"></script>
+</body>
+</html>
