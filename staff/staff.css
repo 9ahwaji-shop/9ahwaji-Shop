@@ -73,7 +73,8 @@ a { color: inherit; text-decoration: none; }
 .sbtn-sm { padding: 7px 12px; font-size: 0.8rem; border-radius: 9px; }
 .sbtn-full { width: 100%; }
 
-.sbtn-gold {
+.sbtn-gold,
+.field label.sbtn-gold {
   background: var(--gold-light);
   color: #090a0d;
 }

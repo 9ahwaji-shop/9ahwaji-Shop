@@ -1351,11 +1351,6 @@
     const select = document.getElementById("quick-pack");
     const prevVal = select.value;
     const packs = visibleOnly(storeData.diamonds).filter((p) => p.era === state.quickEra);
-    const hasDualRates = packs.some((p) => p.priceRecharge && Number(p.priceRecharge) !== Number(p.price));
-    const quickPayToggle = document.getElementById("quick-pay-toggle");
-    if (quickPayToggle && quickPayToggle.parentElement) {
-      quickPayToggle.parentElement.classList.toggle("hidden", !hasDualRates);
-    }
     select.innerHTML = packs
       .map((p) => `<option value="${p.id}">${escapeHtml(p.name)} — ${formatPrice(getEffectivePrice(p))}</option>`)
       .join("");
@@ -1373,6 +1368,11 @@
     const select = document.getElementById("quick-pack");
     const priceEl = document.getElementById("quick-price-display");
     const pack = findProductById(select.value);
+    const hasDual = Boolean(pack && pack.priceRecharge && Number(pack.priceRecharge) !== Number(pack.price));
+    const quickPayToggle = document.getElementById("quick-pay-toggle");
+    if (quickPayToggle && quickPayToggle.parentElement) {
+      quickPayToggle.parentElement.classList.toggle("hidden", !hasDual);
+    }
     if (pack) priceEl.textContent = formatPrice(getEffectivePrice(pack));
   }
 
