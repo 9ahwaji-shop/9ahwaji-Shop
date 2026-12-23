@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800&family=Chakra+Petch:wght@600;700&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./staff.css?v=10" />
+  <link rel="stylesheet" href="./staff.css?v=11" />
 </head>
 <body>
   <!-- Staff Login Gate -->
@@ -468,7 +468,7 @@
               <div class="upload-row">
                 <label class="sbtn sbtn-purple sbtn-sm upload-label">
                   Uploader Nouvelle Image
-                  <input type="file" id="p-image-file" accept="image/jpeg,image/png,image/webp,image/gif" hidden />
+                  <input type="file" id="p-image-file" accept="image/*" hidden />
                 </label>
                 <button type="button" class="sbtn sbtn-outline sbtn-sm" id="toggle-gallery-btn">Choisir dans Assets</button>
               </div>
@@ -495,7 +495,7 @@
 
         <div class="modal-foot">
           <button type="button" class="sbtn sbtn-ghost" id="prod-cancel-btn">Annuler</button>
-          <button type="submit" class="sbtn sbtn-wa">Enregistrer &amp; Publier</button>
+          <button type="submit" class="sbtn sbtn-wa" id="prod-submit-btn">Enregistrer &amp; Publier</button>
         </div>
       </form>
     </div>
@@ -504,6 +504,6 @@
   <!-- Toast Container -->
   <div class="toast-container" id="staff-toasts" aria-live="polite"></div>
 
-  <script src="./staff.js?v=10"></script>
+  <script src="./staff.js?v=11"></script>
 </body>
 </html>

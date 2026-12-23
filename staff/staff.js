@@ -14,6 +14,9 @@
   const STATIC_USERS_KEY = "9ahwaji_static_users_v1";
   const DEFAULT_PW_SHA256 = "e8e7512be61c18d74ef25e7534f30a79e94c532d64694c2111734a27004cc73b";
   let ghStoreSha = "";
+  const uploadedPreviewMap = new Map();
+  let activeUploadPromise = null;
+  let modalSessionId = 0;
 
   const state = {
     token: localStorage.getItem(TOKEN_KEY) || "",
@@ -113,16 +116,105 @@
   }
 
   function assetUrl(src) {
-    if (!src) return "/assets/logo.jpg";
-    if (/^(https?:|data:|\/)/i.test(src)) return src;
-    if (src === "logo.jpg") return "/assets/logo.jpg";
-    return `/${src}`;
+    const val = String(src || "").trim();
+    if (!val) return "/assets/logo.jpg";
+    if (/^(https?:|data:)/i.test(val)) return val;
+    if (val.startsWith("../")) return val.slice(2);
+    if (val.startsWith("./")) return val.slice(1);
+    if (val.startsWith("/")) return val;
+    if (val === "logo.jpg") return "/assets/logo.jpg";
+    return `/${val}`;
+  }
+
+  function toRawGitHubAssetUrl(src) {
+    if (!IS_GH_PAGES) return "";
+    const val = String(src || "").trim();
+    if (!val || /^(https?:|data:)/i.test(val)) return "";
+    const clean = assetUrl(val);
+    if (!clean.startsWith("/assets/")) return "";
+    return `https://raw.githubusercontent.com/${GH_OWNER}/${GH_REPO}/main${clean}`;
   }
 
   function previewAssetUrl(src) {
     const clean = assetUrl(src);
+    if (uploadedPreviewMap.has(clean)) return uploadedPreviewMap.get(clean);
     if (!IS_GH_PAGES || /^(https?:|data:)/i.test(clean)) return clean;
     return `..${clean}`;
+  }
+
+  function setPreviewImage(imgEl, src) {
+    if (!imgEl) return;
+    const clean = assetUrl(src);
+    delete imgEl.dataset.ghFallbackTried;
+    imgEl.dataset.rawSrc = clean;
+    imgEl.src = previewAssetUrl(clean);
+  }
+
+  function setModalImageField(url, displayLabel = "") {
+    const inp = document.getElementById("p-image");
+    const preview = document.getElementById("p-img-preview");
+    if (!inp || !preview) return;
+    const raw = String(url || "").trim();
+    if (/^data:image\//i.test(raw)) {
+      inp.dataset.dataUrl = raw;
+      inp.value = displayLabel || "[Image uploadée ✓]";
+      delete preview.dataset.ghFallbackTried;
+      preview.dataset.rawSrc = "";
+      preview.src = raw;
+    } else {
+      const clean = assetUrl(raw || "/assets/logo.jpg");
+      inp.dataset.dataUrl = "";
+      inp.value = clean;
+      setPreviewImage(preview, clean);
+    }
+  }
+
+  function readFileAsDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ""));
+      reader.onerror = () => reject(new Error("Impossible de lire le fichier image."));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function compressImageFile(file, maxDim = 960, quality = 0.82) {
+    const rawDataUrl = await readFileAsDataUrl(file);
+    const img = await new Promise((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("Format d'image non supporté par votre navigateur."));
+      el.src = rawDataUrl;
+    });
+
+    const w = img.naturalWidth || img.width || 0;
+    const h = img.naturalHeight || img.height || 0;
+    if (!w || !h) throw new Error("Image vide ou corrompue.");
+
+    // Keep small crisp PNG/WEBP/GIF as-is if already lightweight and reasonably sized
+    if (/^data:image\/(png|webp|gif);base64,/i.test(rawDataUrl) && rawDataUrl.length <= 160000 && w <= maxDim && h <= maxDim) {
+      return rawDataUrl;
+    }
+
+    const renderJpeg = (limit, q) => {
+      const scale = Math.min(1, limit / Math.max(w, h));
+      const tw = Math.max(1, Math.round(w * scale));
+      const th = Math.max(1, Math.round(h * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = tw;
+      canvas.height = th;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#0C0F14";
+      ctx.fillRect(0, 0, tw, th);
+      ctx.drawImage(img, 0, 0, tw, th);
+      return canvas.toDataURL("image/jpeg", q);
+    };
+
+    let out = renderJpeg(maxDim, quality);
+    if (out.length > 220000) {
+      out = renderJpeg(720, 0.72);
+    }
+    return out;
   }
 
   async function copyToClipboard(text) {
@@ -270,9 +362,15 @@
 
     if (url === "/api/store" && (method === "PUT" || method === "POST")) {
       const updated = { ...body, updatedAt: new Date().toISOString() };
-      localStorage.setItem(GH_STORE_OVERRIDE_KEY, JSON.stringify(updated));
-
       const pat = getGhPat();
+      try {
+        localStorage.setItem(GH_STORE_OVERRIDE_KEY, JSON.stringify(updated));
+      } catch (storageErr) {
+        if (!pat) {
+          throw new Error("Mémoire locale pleine pour les images — connectez GitHub Sync dans Paramètres pour stocker des images illimitées.");
+        }
+      }
+
       if (!pat) {
         return { ok: true, updatedAt: updated.updatedAt, localOnly: true };
       }
@@ -337,7 +435,7 @@
       if (!match) throw new Error("Format d'image invalide (JPG, PNG, WEBP, GIF uniquement)");
       const pat = getGhPat();
       if (!pat) {
-        return { ok: true, url: dataUrl, previewUrl: dataUrl };
+        return { ok: true, url: dataUrl, previewUrl: dataUrl, isDataUrl: true };
       }
       const extMap = { jpeg: ".jpg", jpg: ".jpg", png: ".png", webp: ".webp", gif: ".gif" };
       const ext = extMap[match[1].toLowerCase()] || ".jpg";
@@ -357,7 +455,9 @@
         })
       });
       if (!res.ok) throw new Error(json.message || "Erreur upload image sur GitHub.");
-      return { ok: true, url: `/assets/${safeName}`, previewUrl: dataUrl };
+      const uploadedPath = `/assets/${safeName}`;
+      uploadedPreviewMap.set(uploadedPath, dataUrl);
+      return { ok: true, url: uploadedPath, previewUrl: dataUrl };
     }
 
     if (url === "/api/staff/reviews" && method === "GET") {
@@ -730,7 +830,7 @@
         return `
         <div class="prod-row ${item.hidden ? "is-hidden" : ""}" data-bucket="${bucket}" data-id="${escapeHtml(item.id)}">
           <div class="prod-thumb">
-            <img src="${escapeHtml(previewAssetUrl(item.image))}" alt="${escapeHtml(item.name)}" loading="lazy" />
+            <img src="${escapeHtml(previewAssetUrl(item.image))}" data-raw-src="${escapeHtml(assetUrl(item.image))}" alt="${escapeHtml(item.name)}" loading="lazy" />
           </div>
 
           <div class="prod-info">
@@ -923,11 +1023,13 @@
   // =========================================================================
   function renderAssetGallery(selectedUrl) {
     const gal = document.getElementById("asset-gallery");
+    const normalizedSelected = /^data:/i.test(String(selectedUrl || "")) ? "" : assetUrl(selectedUrl);
     gal.innerHTML = state.assets
+      .filter((u) => u && !/^data:/i.test(u))
       .map(
         (url) => `
-      <button type="button" class="gallery-item ${assetUrl(url) === assetUrl(selectedUrl) ? "selected" : ""}" data-pick-asset="${escapeHtml(assetUrl(url))}" title="${escapeHtml(assetUrl(url))}">
-        <img src="${escapeHtml(previewAssetUrl(url))}" alt="" loading="lazy" />
+      <button type="button" class="gallery-item ${normalizedSelected && assetUrl(url) === normalizedSelected ? "selected" : ""}" data-pick-asset="${escapeHtml(assetUrl(url))}" title="${escapeHtml(assetUrl(url))}">
+        <img src="${escapeHtml(previewAssetUrl(url))}" data-raw-src="${escapeHtml(assetUrl(url))}" alt="" loading="lazy" />
       </button>
     `
       )
@@ -935,6 +1037,8 @@
   }
 
   function openProductModal(bucket = null, id = null) {
+    modalSessionId += 1;
+    activeUploadPromise = null;
     const isEdit = Boolean(bucket && id);
     let item = null;
     if (isEdit) {
@@ -972,11 +1076,15 @@
     document.getElementById("p-desc").value = isEdit ? item.desc || "" : "";
     document.getElementById("p-specs").value = isEdit && Array.isArray(item.specs) ? item.specs.join("\n") : "";
 
-    const imgUrl = assetUrl(isEdit ? item.image : state.assets[0] || "/assets/logo.jpg");
-    document.getElementById("p-image").value = imgUrl;
-    document.getElementById("p-img-preview").src = previewAssetUrl(imgUrl);
+    const imgUrl = isEdit ? item.image || "/assets/logo.jpg" : state.assets[0] || "/assets/logo.jpg";
+    setModalImageField(imgUrl, isEdit && /^data:image\//i.test(imgUrl) ? "[Image locale enregistrée ✓]" : "");
     renderAssetGallery(imgUrl);
     document.getElementById("asset-gallery").classList.add("hidden");
+    const submitBtn = document.getElementById("prod-submit-btn");
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = "Enregistrer & Publier";
+    }
 
     document.getElementById("p-visible").checked = isEdit ? !item.hidden : true;
     document.getElementById("p-instock").checked = isEdit ? item.inStock !== false : true;
@@ -993,6 +1101,13 @@
 
   async function handleSaveProduct(e) {
     e.preventDefault();
+    if (activeUploadPromise) {
+      try {
+        await activeUploadPromise;
+      } catch {
+        // Upload error was already toasted
+      }
+    }
     const existingId = document.getElementById("p-id").value.trim();
     const origBucket = document.getElementById("p-orig-bucket").value.trim();
     const section = document.getElementById("p-section").value;
@@ -1026,7 +1141,12 @@
       .value.split("\n")
       .map((s) => s.trim())
       .filter(Boolean);
-    const image = assetUrl(document.getElementById("p-image").value.trim() || "/assets/logo.jpg");
+    const pImgEl = document.getElementById("p-image");
+    const rawImgInput = pImgEl.value.trim();
+    const image =
+      pImgEl.dataset.dataUrl && rawImgInput.startsWith("[Image")
+        ? pImgEl.dataset.dataUrl
+        : assetUrl(rawImgInput || "/assets/logo.jpg");
     const hidden = !document.getElementById("p-visible").checked;
     const inStock = document.getElementById("p-instock").checked;
     const spotlight = document.getElementById("p-spotlight").checked;
@@ -1281,6 +1401,22 @@
       }
     });
 
+    // Automatic GitHub Raw fallback for newly uploaded /assets/* images before Pages finishes rebuilding
+    document.addEventListener(
+      "error",
+      (e) => {
+        const img = e.target;
+        if (!img || img.tagName !== "IMG") return;
+        if (!IS_GH_PAGES || img.dataset.ghFallbackTried) return;
+        const ghRaw = toRawGitHubAssetUrl(img.dataset.rawSrc || img.getAttribute("src") || "");
+        if (ghRaw && img.src !== ghRaw) {
+          img.dataset.ghFallbackTried = "1";
+          img.src = ghRaw;
+        }
+      },
+      true
+    );
+
     // Product Modal controls
     document.getElementById("prod-modal-close").addEventListener("click", closeProductModal);
     document.getElementById("prod-cancel-btn").addEventListener("click", closeProductModal);
@@ -1289,8 +1425,18 @@
     });
     document.getElementById("prod-form").addEventListener("submit", handleSaveProduct);
 
+    document.getElementById("p-section").addEventListener("change", (e) => {
+      const sec = e.target.value;
+      const eraEl = document.getElementById("p-era");
+      if (!eraEl) return;
+      if (sec === "diamonds_2026" || sec === "diamonds_special") eraEl.value = "FF 2026";
+      else if (sec === "diamonds_2019") eraEl.value = "FF 2019";
+      else if (sec === "montage") eraEl.value = "Montage";
+    });
+
     document.getElementById("p-image").addEventListener("input", (e) => {
-      document.getElementById("p-img-preview").src = previewAssetUrl(e.target.value.trim() || "/assets/logo.jpg");
+      e.target.dataset.dataUrl = "";
+      setPreviewImage(document.getElementById("p-img-preview"), e.target.value.trim() || "/assets/logo.jpg");
     });
 
     document.getElementById("toggle-gallery-btn").addEventListener("click", () => {
@@ -1301,37 +1447,62 @@
       const item = e.target.closest("[data-pick-asset]");
       if (!item) return;
       const url = item.dataset.pickAsset;
-      document.getElementById("p-image").value = url;
-      document.getElementById("p-img-preview").src = previewAssetUrl(url);
+      setModalImageField(url);
       renderAssetGallery(url);
     });
 
-    // Direct Image Upload
+    // Direct Image Upload (with automatic compression & upload lock so Save never drops the new image)
     document.getElementById("p-image-file").addEventListener("change", (e) => {
       const file = e.target.files && e.target.files[0];
       if (!file) return;
-      const reader = new FileReader();
-      reader.onload = async () => {
+      const submitBtn = document.getElementById("prod-submit-btn");
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Upload image...";
+      }
+
+      const mySession = modalSessionId;
+      const uploadTask = (async () => {
         try {
-          toast("Upload de l'image en cours...");
+          toast("Optimisation & upload de l'image...");
+          const compressedDataUrl = await compressImageFile(file);
+          if (mySession !== modalSessionId) return;
+          // Show instant visual preview right away
+          const preview = document.getElementById("p-img-preview");
+          if (preview) {
+            delete preview.dataset.ghFallbackTried;
+            preview.src = compressedDataUrl;
+          }
+
           const res = await api("/api/upload", {
             method: "POST",
-            body: JSON.stringify({ filename: file.name, dataUrl: reader.result })
+            body: JSON.stringify({ filename: file.name, dataUrl: compressedDataUrl })
           });
+          if (mySession !== modalSessionId) return;
           if (res.url) {
-            state.assets.unshift(res.url);
-            document.getElementById("p-image").value = res.url;
-            document.getElementById("p-img-preview").src = res.previewUrl || previewAssetUrl(res.url);
+            if (!/^data:/i.test(res.url)) {
+              uploadedPreviewMap.set(assetUrl(res.url), res.previewUrl || compressedDataUrl);
+              if (!state.assets.includes(res.url)) state.assets.unshift(res.url);
+            }
+            setModalImageField(res.url, `[Image uploadée : ${file.name}]`);
             renderAssetGallery(res.url);
-            toast("Image uploadée ✓");
+            toast("Image prête ✓ Cliquez sur Enregistrer & Publier");
           }
         } catch (err) {
-          toast(err.message, true);
+          if (mySession === modalSessionId) {
+            toast(err.message || "Erreur lors de l'upload de l'image.", true);
+          }
         } finally {
           e.target.value = "";
+          if (mySession === modalSessionId && submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = "Enregistrer & Publier";
+          }
+          if (activeUploadPromise === uploadTask) activeUploadPromise = null;
         }
-      };
-      reader.readAsDataURL(file);
+      })();
+
+      activeUploadPromise = uploadTask;
     });
 
     // Text Editor Language Switch & Save

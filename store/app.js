@@ -103,12 +103,23 @@
   const STATIC_USERS_KEY = "9ahwaji_static_users_v1";
 
   function assetUrl(src) {
-    if (!src) return "./assets/logo.jpg";
-    if (/^(https?:|data:)/i.test(src)) return src;
-    if (src === "logo.jpg" || src === "/logo.jpg") return "./assets/logo.jpg";
-    if (src.startsWith("./")) return src;
-    if (src.startsWith("/")) return `.${src}`;
-    return `./${src}`;
+    const val = String(src || "").trim();
+    if (!val) return "./assets/logo.jpg";
+    if (/^(https?:|data:)/i.test(val)) return val;
+    if (val === "logo.jpg" || val === "/logo.jpg") return "./assets/logo.jpg";
+    if (val.startsWith("../")) return `.${val.slice(2)}`;
+    if (val.startsWith("./")) return val;
+    if (val.startsWith("/")) return `.${val}`;
+    return `./${val}`;
+  }
+
+  function toRawGitHubAssetUrl(src) {
+    if (!IS_GH_PAGES) return "";
+    const val = String(src || "").trim();
+    if (!val || /^(https?:|data:)/i.test(val)) return "";
+    const clean = assetUrl(val).replace(/^\.\//, "/");
+    if (!clean.startsWith("/assets/")) return "";
+    return `https://raw.githubusercontent.com/${GH_OWNER}/${GH_REPO}/main${clean}`;
   }
 
   function syncRouteLinks() {
@@ -314,11 +325,12 @@
   }
 
   function renderSmartMedia(image, alt, mediaMode = "cover") {
-    const src = assetUrl(image);
+    const src = escapeHtml(assetUrl(image));
+    const rawAttr = escapeHtml(String(image || ""));
     const isContain = mediaMode === "contain";
     return `
-      ${isContain ? `<img src="${src}" alt="" class="media-blur-bg" aria-hidden="true" loading="lazy" />` : ""}
-      <img src="${src}" alt="${escapeHtml(alt)}" class="media-main" loading="lazy" />
+      ${isContain ? `<img src="${src}" data-raw-src="${rawAttr}" alt="" class="media-blur-bg" aria-hidden="true" loading="lazy" />` : ""}
+      <img src="${src}" data-raw-src="${rawAttr}" alt="${escapeHtml(alt)}" class="media-main" loading="lazy" />
     `;
   }
 
@@ -714,14 +726,16 @@
     const product = findProductById(slide.productId);
     const title = slide.title || product.name;
     const subtitle = slide.subtitle || product.desc;
-    const img = assetUrl(slide.image || product.image);
-    const mode = slide.mediaMode || product.mediaMode || "cover";
+    const rawImg = product.image || slide.image;
+    const img = escapeHtml(assetUrl(rawImg));
+    const rawAttr = escapeHtml(String(rawImg || ""));
+    const mode = product.mediaMode || slide.mediaMode || "cover";
     const isContain = mode === "contain";
 
     stage.innerHTML = `
       <div class="spotlight-visual ${isContain ? "media-contain" : ""}" data-open-modal="${slide.productId}">
-        ${isContain ? `<img src="${img}" alt="" class="media-blur-bg" aria-hidden="true" />` : ""}
-        <img src="${img}" alt="${escapeHtml(title)}" class="media-main" />
+        ${isContain ? `<img src="${img}" data-raw-src="${rawAttr}" alt="" class="media-blur-bg" aria-hidden="true" />` : ""}
+        <img src="${img}" data-raw-src="${rawAttr}" alt="${escapeHtml(title)}" class="media-main" />
         <span class="rarity-pill ${slide.badgeClass || product.rarityClass || "rarity-gold"}">${escapeHtml(slide.badge || product.rarity || "HOT")}</span>
       </div>
       <div class="spotlight-info">
@@ -747,10 +761,11 @@
       .map((s, idx) => {
         const p = findProductById(s.productId);
         const sTitle = s.title || (p ? p.name : "");
-        const sImg = assetUrl(s.image || (p ? p.image : ""));
+        const sRawImg = (p && p.image) || s.image || "";
+        const sImg = escapeHtml(assetUrl(sRawImg));
         return `
       <button type="button" class="spotlight-thumb ${idx === state.carouselIndex ? "active" : ""}" data-slide-idx="${idx}" aria-label="${escapeHtml(sTitle)}">
-        <img src="${sImg}" alt="${escapeHtml(sTitle)}" loading="lazy" />
+        <img src="${sImg}" data-raw-src="${escapeHtml(String(sRawImg))}" alt="${escapeHtml(sTitle)}" loading="lazy" />
         <span>${escapeHtml(sTitle)}</span>
       </button>
     `;
@@ -859,8 +874,10 @@
 
     const hasVip7 = diamonds.some((d) => d.id === "vip-7j");
     const hasVip30 = diamonds.some((d) => d.id === "vip-30j");
+    const d26Items = diamonds.filter((d) => !d.special && d.era !== "FF 2019");
+    const d19Items = diamonds.filter((d) => d.era === "FF 2019");
     const vipItems = [
-      ...diamonds.filter((d) => d.era === "FF 2026" && d.special),
+      ...diamonds.filter((d) => d.special && d.era !== "FF 2019"),
       ...skins.filter((s) => {
         if (s.subcat !== "passes") return false;
         if (s.id === "pass-weekly" && hasVip7) return false;
@@ -868,32 +885,53 @@
         return true;
       })
     ];
+    const montageItems = skins.filter((s) => s.subcat === "montage");
+    const ogItems = skins.filter((s) => s.subcat === "og2019");
+    const weaponItems = skins.filter((s) => s.subcat === "weapons");
+    const megaItems = skins.filter((s) => s.subcat === "megaluck");
+
+    const pickCover = (items, fallbackImg, fallbackMode) => {
+      const first = Array.isArray(items) && items.length ? items[0] : null;
+      return {
+        image: (first && first.image) || fallbackImg,
+        mediaMode: (first && first.mediaMode) || fallbackMode
+      };
+    };
+
+    const d26Cov = pickCover(d26Items, "/assets/IMG-20261220-WA0014.jpg", "contain");
+    const d19Cov = pickCover(d19Items, "/assets/IMG-20261220-WA0025.jpg", "contain");
+    const vipCov = pickCover(vipItems, "/assets/IMG-20261220-WA0022.jpg", "contain");
+    const monCov = pickCover(montageItems, "/assets/montage-quality-cc.jpg", "cover");
+    const ogCov = pickCover(ogItems, "/assets/IMG-20261220-WA0018.jpg", "cover");
+    const wepCov = pickCover(weaponItems, "/assets/IMG-20261220-WA0000.jpg", "cover");
+    const megCov = pickCover(megaItems, "/assets/IMG-20261220-WA0021.jpg", "cover");
+    const codCov = pickCover(codes, "/assets/IMG-20261220-WA0020.jpg", "cover");
 
     return [
       {
         id: "diamonds-2026",
         title: t("cat_d26_title"),
         desc: t("cat_d26_desc"),
-        image: "/assets/IMG-20261220-WA0014.jpg",
-        mediaMode: "contain",
+        image: d26Cov.image,
+        mediaMode: d26Cov.mediaMode,
         cardType: "diamond",
-        items: diamonds.filter((d) => d.era === "FF 2026" && !d.special)
+        items: d26Items
       },
       {
         id: "diamonds-2019",
         title: t("cat_d19_title"),
         desc: t("cat_d19_desc"),
-        image: "/assets/IMG-20261220-WA0025.jpg",
-        mediaMode: "contain",
+        image: d19Cov.image,
+        mediaMode: d19Cov.mediaMode,
         cardType: "diamond",
-        items: diamonds.filter((d) => d.era === "FF 2019")
+        items: d19Items
       },
       {
         id: "vip-passes",
         title: t("cat_vip_title"),
         desc: t("cat_vip_desc"),
-        image: "/assets/IMG-20261220-WA0022.jpg",
-        mediaMode: "contain",
+        image: vipCov.image,
+        mediaMode: vipCov.mediaMode,
         cardType: "diamond",
         items: vipItems
       },
@@ -901,45 +939,45 @@
         id: "montage",
         title: t("cat_montage_title"),
         desc: t("cat_montage_desc"),
-        image: "/assets/montage-quality-cc.jpg",
-        mediaMode: "cover",
+        image: monCov.image,
+        mediaMode: monCov.mediaMode,
         cardType: "skin",
         apps: ["topaz", "pr", "ae", "capcut", "am"],
-        items: skins.filter((s) => s.subcat === "montage")
+        items: montageItems
       },
       {
         id: "og-skins",
         title: t("cat_skins_title"),
         desc: t("cat_skins_desc"),
-        image: "/assets/IMG-20261220-WA0018.jpg",
-        mediaMode: "cover",
+        image: ogCov.image,
+        mediaMode: ogCov.mediaMode,
         cardType: "skin",
-        items: skins.filter((s) => s.subcat === "og2019")
+        items: ogItems
       },
       {
         id: "weapons",
         title: t("cat_weapons_title"),
         desc: t("cat_weapons_desc"),
-        image: "/assets/IMG-20261220-WA0000.jpg",
-        mediaMode: "cover",
+        image: wepCov.image,
+        mediaMode: wepCov.mediaMode,
         cardType: "skin",
-        items: skins.filter((s) => s.subcat === "weapons")
+        items: weaponItems
       },
       {
         id: "megaluck",
         title: t("cat_megaluck_title"),
         desc: t("cat_megaluck_desc"),
-        image: "/assets/IMG-20261220-WA0021.jpg",
-        mediaMode: "cover",
+        image: megCov.image,
+        mediaMode: megCov.mediaMode,
         cardType: "skin",
-        items: skins.filter((s) => s.subcat === "megaluck")
+        items: megaItems
       },
       {
         id: "codes",
         title: t("cat_codes_title"),
         desc: t("cat_codes_desc"),
-        image: "/assets/IMG-20261220-WA0020.jpg",
-        mediaMode: "cover",
+        image: codCov.image,
+        mediaMode: codCov.mediaMode,
         cardType: "code",
         items: codes
       }
@@ -966,7 +1004,7 @@
 
         <div class="diamond-card-hero">
           <div class="diamond-thumb" data-open-modal="${item.id}" style="cursor:pointer;">
-            <img src="${assetUrl(item.image)}" alt="${escapeHtml(item.name)}" loading="lazy" />
+            <img src="${escapeHtml(assetUrl(item.image))}" data-raw-src="${escapeHtml(String(item.image || ""))}" alt="${escapeHtml(item.name)}" loading="lazy" />
           </div>
           <div class="diamond-meta">
             <h3>${escapeHtml(item.name)}</h3>
@@ -1646,7 +1684,7 @@
         if (!p) return "";
         return `
           <div class="cart-item">
-            <img src="${assetUrl(p.image)}" alt="${escapeHtml(p.name)}" class="cart-item-img" />
+            <img src="${escapeHtml(assetUrl(p.image))}" data-raw-src="${escapeHtml(String(p.image || ""))}" alt="${escapeHtml(p.name)}" class="cart-item-img" />
             <div class="cart-item-info">
               <h4 title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</h4>
               <div class="cart-item-sub">
@@ -1695,9 +1733,15 @@
     const modalImg = document.getElementById("modal-img");
     const modalBlur = document.getElementById("modal-img-blur");
     const src = assetUrl(product.image);
+    delete modalImg.dataset.ghFallbackTried;
+    modalImg.dataset.rawSrc = String(product.image || "");
     modalImg.src = src;
     modalImg.alt = product.name;
-    if (modalBlur) modalBlur.src = src;
+    if (modalBlur) {
+      delete modalBlur.dataset.ghFallbackTried;
+      modalBlur.dataset.rawSrc = String(product.image || "");
+      modalBlur.src = src;
+    }
 
     document.getElementById("modal-era").textContent = product.era;
     document.getElementById("modal-rarity").textContent = product.rarity || product.badge || product.bonus || "INSTANT";
@@ -2241,6 +2285,22 @@
       document.getElementById("quick-uid").value = savedUid;
       document.getElementById("checkout-uid").value = savedUid;
     }
+
+    // Automatic GitHub Raw fallback for newly uploaded /assets/* images before Pages CDN rebuilds
+    document.addEventListener(
+      "error",
+      (e) => {
+        const img = e.target;
+        if (!img || img.tagName !== "IMG") return;
+        if (!IS_GH_PAGES || img.dataset.ghFallbackTried) return;
+        const ghRaw = toRawGitHubAssetUrl(img.dataset.rawSrc || img.getAttribute("src") || "");
+        if (ghRaw && img.src !== ghRaw) {
+          img.dataset.ghFallbackTried = "1";
+          img.src = ghRaw;
+        }
+      },
+      true
+    );
 
     bindEvents();
     initScrollHelpers();
