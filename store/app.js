@@ -95,7 +95,11 @@
   }
 
   const IS_FILE_MODE = window.location.protocol === "file:";
-  const IS_STATIC_HOST = IS_FILE_MODE || /\.github\.io$/i.test(window.location.hostname);
+  const IS_GH_PAGES = /\.github\.io$/i.test(window.location.hostname);
+  const IS_STATIC_HOST = IS_FILE_MODE || IS_GH_PAGES;
+  const GH_OWNER = IS_GH_PAGES ? window.location.hostname.split(".")[0] : "9ahwaji-shop";
+  const GH_REPO = IS_GH_PAGES ? window.location.pathname.split("/").filter(Boolean)[0] || "9ahwaji-Shop" : "9ahwaji-Shop";
+  const GH_STORE_OVERRIDE_KEY = "9ahwaji_gh_store_override_v1";
   const STATIC_USERS_KEY = "9ahwaji_static_users_v1";
 
   function assetUrl(src) {
@@ -321,45 +325,80 @@
   // =========================================================================
   // Live Store Data Loader (/api/store)
   // =========================================================================
+  function applyLiveStoreObject(live) {
+    if (!live || typeof live !== "object") return;
+    if (live.config) storeData.config = { ...storeData.config, ...live.config };
+    if (live.translations) {
+      Object.keys(live.translations).forEach((lng) => {
+        storeData.translations[lng] = {
+          ...(storeData.translations[lng] || {}),
+          ...live.translations[lng]
+        };
+      });
+    }
+    if (Array.isArray(live.featuredSlides)) storeData.featuredSlides = live.featuredSlides;
+    if (Array.isArray(live.diamonds)) storeData.diamonds = live.diamonds;
+    if (Array.isArray(live.codes)) storeData.codes = live.codes;
+    if (Array.isArray(live.skins)) storeData.skins = live.skins;
+    if (Array.isArray(live.faqs)) storeData.faqs = live.faqs;
+
+    if (storeData.config.paymentMethods && storeData.config.paymentMethods.length) {
+      const exists = storeData.config.paymentMethods.some((m) => m.label === state.checkoutPayment);
+      if (!exists) state.checkoutPayment = storeData.config.paymentMethods[0].label;
+    }
+  }
+
+  function pickNewerStore(a, b) {
+    if (!a) return b;
+    if (!b) return a;
+    const ta = a.updatedAt ? Date.parse(a.updatedAt) || 0 : 0;
+    const tb = b.updatedAt ? Date.parse(b.updatedAt) || 0 : 0;
+    return tb > ta ? b : a;
+  }
+
   async function loadLiveStoreData() {
     if (IS_FILE_MODE) return;
     try {
-      const endpoint = IS_STATIC_HOST ? `./data/store-data.json?t=${Date.now()}` : "/api/store";
-      const res = await fetch(endpoint, { cache: "no-store" });
-      if (!res.ok) return;
-      let live = await res.json();
+      let best = null;
+
       if (IS_STATIC_HOST) {
         try {
-          const overrideRaw = localStorage.getItem("9ahwaji_gh_store_override_v1");
-          if (overrideRaw) {
-            const ov = JSON.parse(overrideRaw);
-            if (ov && ov.updatedAt && (!live.updatedAt || ov.updatedAt > live.updatedAt)) {
-              live = ov;
-            }
-          }
+          const overrideRaw = localStorage.getItem(GH_STORE_OVERRIDE_KEY);
+          if (overrideRaw) best = JSON.parse(overrideRaw);
         } catch {
           // Ignore malformed local override
         }
-      }
-      if (live.config) storeData.config = { ...storeData.config, ...live.config };
-      if (live.translations) {
-        Object.keys(live.translations).forEach((lng) => {
-          storeData.translations[lng] = {
-            ...(storeData.translations[lng] || {}),
-            ...live.translations[lng]
-          };
-        });
-      }
-      if (Array.isArray(live.featuredSlides)) storeData.featuredSlides = live.featuredSlides;
-      if (Array.isArray(live.diamonds)) storeData.diamonds = live.diamonds;
-      if (Array.isArray(live.codes)) storeData.codes = live.codes;
-      if (Array.isArray(live.skins)) storeData.skins = live.skins;
-      if (Array.isArray(live.faqs)) storeData.faqs = live.faqs;
 
-      if (storeData.config.paymentMethods && storeData.config.paymentMethods.length) {
-        const exists = storeData.config.paymentMethods.some((m) => m.label === state.checkoutPayment);
-        if (!exists) state.checkoutPayment = storeData.config.paymentMethods[0].label;
+        const fetches = [
+          fetch(`./data/store-data.json?t=${Date.now()}`, { cache: "no-store" })
+            .then((r) => (r.ok ? r.json() : null))
+            .catch(() => null)
+        ];
+
+        // Also check live GitHub file directly (0-second delay after Staff App GitHub publish, bypasses Pages CDN lag)
+        if (IS_GH_PAGES) {
+          fetches.push(
+            fetch(`https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/contents/data/store-data.json?ref=main`, {
+              headers: { Accept: "application/vnd.github.raw+json" },
+              cache: "no-store"
+            })
+              .then((r) => (r.ok ? r.json() : null))
+              .catch(() => null)
+          );
+        }
+
+        const results = await Promise.all(fetches);
+        results.forEach((candidate) => {
+          if (candidate && typeof candidate === "object") {
+            best = pickNewerStore(best, candidate);
+          }
+        });
+      } else {
+        const res = await fetch("/api/store", { cache: "no-store" });
+        if (res.ok) best = await res.json();
       }
+
+      if (best) applyLiveStoreObject(best);
     } catch {
       // Gracefully keep data.js fallback
     }
@@ -2211,17 +2250,29 @@
     applyLanguage(state.lang);
     startCarouselAuto();
 
-    // Auto-sync live changes made in Staff App whenever returning to this tab
+    // Auto-sync live changes made in Staff App whenever returning to this tab or across open tabs
     let lastLiveSync = Date.now();
     const refreshOnReturn = async () => {
-      if (IS_STATIC_HOST || document.visibilityState === "hidden") return;
-      if (Date.now() - lastLiveSync < 3000) return;
+      if (IS_FILE_MODE || document.visibilityState === "hidden") return;
+      if (Date.now() - lastLiveSync < 1500) return;
       lastLiveSync = Date.now();
       await Promise.all([loadLiveStoreData(), loadReviews(), state.userToken ? restoreUserSession() : Promise.resolve()]);
       applyLanguage(state.lang);
     };
     document.addEventListener("visibilitychange", refreshOnReturn);
     window.addEventListener("focus", refreshOnReturn);
+    window.addEventListener("storage", (e) => {
+      if (e.key === GH_STORE_OVERRIDE_KEY && e.newValue) {
+        try {
+          applyLiveStoreObject(JSON.parse(e.newValue));
+          applyLanguage(state.lang);
+        } catch {
+          // Ignore malformed payload
+        }
+      } else if (e.key === STORAGE_REVIEWS_KEY) {
+        loadReviews();
+      }
+    });
   }
 
   init();

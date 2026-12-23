@@ -847,3 +847,24 @@ a { color: inherit; text-decoration: none; }
   .form-grid-2, .form-grid-3, .image-picker-top { grid-template-columns: 1fr; }
   .text-groups { grid-template-columns: 1fr; }
 }
+
+/* Online GitHub Pages Live Sync Banner */
+.gh-mode-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 20px;
+  background: rgba(250, 204, 21, 0.1);
+  border-bottom: 1px solid rgba(250, 204, 21, 0.28);
+  color: #fde047;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.gh-mode-banner.is-connected {
+  background: rgba(34, 197, 94, 0.1);
+  border-bottom-color: rgba(34, 197, 94, 0.28);
+  color: #86efac;
+}

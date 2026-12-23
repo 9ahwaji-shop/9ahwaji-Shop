@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800&family=Chakra+Petch:wght@600;700&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./staff.css?v=9" />
+  <link rel="stylesheet" href="./staff.css?v=10" />
 </head>
 <body>
   <!-- Staff Login Gate -->
@@ -89,6 +89,12 @@
           <button type="button" class="sbtn sbtn-gold sbtn-sm" id="quick-add-product-btn">+ Nouveau Produit</button>
         </div>
       </header>
+
+      <!-- Online GitHub Pages Live Sync Banner -->
+      <div class="gh-mode-banner hidden" id="gh-mode-banner">
+        <span id="gh-mode-banner-text">Mode Aperçu Local (cet appareil uniquement) — Connectez GitHub une seule fois pour publier vos changements pour TOUS les clients.</span>
+        <button type="button" class="sbtn sbtn-gold sbtn-sm" id="gh-banner-connect-btn">Connecter GitHub ↗</button>
+      </div>
 
       <!-- Mobile Tab Bar -->
       <div class="mobile-tabs">
@@ -498,6 +504,6 @@
   <!-- Toast Container -->
   <div class="toast-container" id="staff-toasts" aria-live="polite"></div>
 
-  <script src="./staff.js?v=9"></script>
+  <script src="./staff.js?v=10"></script>
 </body>
 </html>

@@ -210,7 +210,7 @@
     const expectedHash = localStorage.getItem(GH_PW_HASH_KEY) || DEFAULT_PW_SHA256;
 
     if (url === "/api/auth/login" && method === "POST") {
-      const pw = String(body.password || "");
+      const pw = String(body.password || "").trim();
       const candidateHash = await sha256Hex(pw);
       if (candidateHash !== expectedHash) {
         throw new Error("Mot de passe incorrect");
@@ -223,7 +223,7 @@
     }
 
     if (url === "/api/auth/password" && method === "POST") {
-      const oldHash = await sha256Hex(body.currentPassword || "");
+      const oldHash = await sha256Hex(String(body.currentPassword || "").trim());
       if (oldHash !== expectedHash) throw new Error("Mot de passe actuel incorrect");
       const nextPw = String(body.newPassword || "").trim();
       if (nextPw.length < 4) throw new Error("Le nouveau mot de passe doit contenir au moins 4 caractères");
@@ -256,9 +256,9 @@
       }
       try {
         const localRaw = localStorage.getItem(GH_STORE_OVERRIDE_KEY);
-        if (localRaw && !pat) {
+        if (localRaw) {
           const localObj = JSON.parse(localRaw);
-          if (localObj && localObj.updatedAt && (!remoteStore.updatedAt || localObj.updatedAt > remoteStore.updatedAt)) {
+          if (localObj && localObj.updatedAt && (!remoteStore.updatedAt || Date.parse(localObj.updatedAt) > Date.parse(remoteStore.updatedAt))) {
             return localObj;
           }
         }
@@ -304,7 +304,6 @@
         throw new Error(result.json.message || `Erreur publication GitHub (${result.res.status})`);
       }
       if (result.json.content && result.json.content.sha) ghStoreSha = result.json.content.sha;
-      localStorage.removeItem(GH_STORE_OVERRIDE_KEY);
       return { ok: true, updatedAt: updated.updatedAt, pushedGitHub: true };
     }
 
@@ -894,14 +893,28 @@
         pf.facebookUrl || "https://www.facebook.com/mohamed.ksiksi001?mibextid=wwXIfr&mibextid=wwXIfr";
     }
     if (IS_GH_PAGES) {
+      const connected = Boolean(getGhPat());
       const ghBox = document.getElementById("gh-sync-box");
       const ghStatus = document.getElementById("gh-sync-status");
+      const banner = document.getElementById("gh-mode-banner");
+      const bannerText = document.getElementById("gh-mode-banner-text");
+      const bannerBtn = document.getElementById("gh-banner-connect-btn");
       if (ghBox) ghBox.classList.remove("hidden");
       if (ghStatus) {
-        ghStatus.textContent = getGhPat()
-          ? `Connecté à ${GH_OWNER}/${GH_REPO} ✓ — chaque modification est publiée automatiquement pour tous les clients (~30s).`
-          : `Mode local actif : ajoutez un token GitHub une seule fois pour publier automatiquement pour tous les visiteurs de GitHub Pages.`;
+        ghStatus.textContent = connected
+          ? `Connecté à ${GH_OWNER}/${GH_REPO} ✓ — chaque modification est publiée en direct pour tous les clients.`
+          : `Mode local actif : ajoutez un token GitHub une seule fois pour publier automatiquement pour tous les visiteurs.`;
       }
+      if (banner) {
+        banner.classList.remove("hidden");
+        banner.classList.toggle("is-connected", connected);
+      }
+      if (bannerText) {
+        bannerText.textContent = connected
+          ? `Sync GitHub Live Actif (${GH_OWNER}/${GH_REPO}) ✓ — Chaque modification s'applique immédiatement sur le Store pour tous les clients.`
+          : `Mode Local uniquement (cet appareil) — Connectez votre token GitHub 1 fois pour que vos modifications s'appliquent à TOUS les clients.`;
+      }
+      if (bannerBtn) bannerBtn.classList.toggle("hidden", connected);
     }
   }
 
@@ -1572,9 +1585,24 @@
           localStorage.setItem(GH_PAT_KEY, tok);
           inp.value = "";
           renderSettings();
-          toast("GitHub Sync activé ✓ Toutes vos modifications seront publiées en direct !");
+          if (state.data) {
+            await persistStore("GitHub Sync activé et modifications publiées pour tous ✓");
+          } else {
+            toast("GitHub Sync activé ✓ Toutes vos modifications seront publiées en direct !");
+          }
         } catch (err) {
           toast(err.message, true);
+        }
+      });
+    }
+    const ghBannerBtn = document.getElementById("gh-banner-connect-btn");
+    if (ghBannerBtn) {
+      ghBannerBtn.addEventListener("click", () => {
+        switchTab("settings");
+        const inp = document.getElementById("gh-pat-input");
+        if (inp) {
+          inp.scrollIntoView({ behavior: "smooth", block: "center" });
+          setTimeout(() => inp.focus(), 250);
         }
       });
     }
