@@ -6,7 +6,13 @@
   const IS_GH_PAGES = /\.github\.io$/i.test(window.location.hostname);
   const GH_OWNER = IS_GH_PAGES ? window.location.hostname.split(".")[0] : "9ahwaji-shop";
   const GH_REPO = IS_GH_PAGES ? window.location.pathname.split("/").filter(Boolean)[0] || "9ahwaji-Shop" : "9ahwaji-Shop";
-  const TOKEN_KEY = IS_GH_PAGES ? "9ahwaji_gh_pat_v1" : "9ahwaji_staff_token_v1";
+  const TOKEN_KEY = "9ahwaji_staff_token_v1";
+  const GH_PAT_KEY = "9ahwaji_gh_pat_v1";
+  const GH_PW_HASH_KEY = "9ahwaji_gh_pw_hash_v1";
+  const GH_STORE_OVERRIDE_KEY = "9ahwaji_gh_store_override_v1";
+  const STATIC_REVIEWS_KEY = "9ahwaji_store_reviews_v1";
+  const STATIC_USERS_KEY = "9ahwaji_static_users_v1";
+  const DEFAULT_PW_SHA256 = "e8e7512be61c18d74ef25e7534f30a79e94c532d64694c2111734a27004cc73b";
   let ghStoreSha = "";
 
   const state = {
@@ -159,8 +165,20 @@
     return new TextDecoder("utf-8").decode(bytes);
   }
 
+  async function sha256Hex(str) {
+    const data = new TextEncoder().encode(String(str || ""));
+    const hashBuf = await crypto.subtle.digest("SHA-256", data);
+    return Array.from(new Uint8Array(hashBuf))
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+  }
+
+  function getGhPat() {
+    return (localStorage.getItem(GH_PAT_KEY) || "").trim();
+  }
+
   async function ghFetch(endpoint, options = {}, tokenOverride = null) {
-    const tok = tokenOverride !== null ? tokenOverride : state.token;
+    const tok = tokenOverride !== null ? tokenOverride : getGhPat();
     const headers = {
       Accept: "application/vnd.github+json",
       ...(options.headers || {})
@@ -174,45 +192,96 @@
     return { res, json };
   }
 
+  function collectAssetsFromStore(store) {
+    const set = new Set(["/assets/logo.jpg"]);
+    if (store) {
+      ["diamonds", "codes", "skins", "featuredSlides"].forEach((k) => {
+        (store[k] || []).forEach((it) => {
+          if (it && it.image && !/^data:/i.test(it.image)) set.add(assetUrl(it.image));
+        });
+      });
+    }
+    return Array.from(set).sort();
+  }
+
   async function ghApi(url, options = {}) {
     const method = (options.method || "GET").toUpperCase();
     const body = options.body ? JSON.parse(options.body) : {};
+    const expectedHash = localStorage.getItem(GH_PW_HASH_KEY) || DEFAULT_PW_SHA256;
 
     if (url === "/api/auth/login" && method === "POST") {
-      const tok = String(body.password || "").trim();
-      if (!tok) throw new Error("Veuillez coller votre token GitHub.");
-      const { res, json } = await ghFetch(`/repos/${GH_OWNER}/${GH_REPO}`, {}, tok);
-      if (!res.ok) throw new Error("Token GitHub invalide ou accès refusé.");
-      if (!json.permissions || !json.permissions.push) {
-        throw new Error(`Ce token n'a pas l'accès d'écriture (Contents: Read & Write) sur ${GH_OWNER}/${GH_REPO}.`);
+      const pw = String(body.password || "");
+      const candidateHash = await sha256Hex(pw);
+      if (candidateHash !== expectedHash) {
+        throw new Error("Mot de passe incorrect");
       }
-      return { ok: true, token: tok };
+      return { ok: true, token: `gh_staff_${expectedHash.slice(0, 24)}` };
     }
 
     if (url === "/api/auth/check") {
-      if (!state.token) return { authenticated: false };
-      const { res, json } = await ghFetch(`/repos/${GH_OWNER}/${GH_REPO}`);
-      return { authenticated: Boolean(res.ok && json.permissions && json.permissions.push) };
+      return { authenticated: state.token === `gh_staff_${expectedHash.slice(0, 24)}` };
+    }
+
+    if (url === "/api/auth/password" && method === "POST") {
+      const oldHash = await sha256Hex(body.currentPassword || "");
+      if (oldHash !== expectedHash) throw new Error("Mot de passe actuel incorrect");
+      const nextPw = String(body.newPassword || "").trim();
+      if (nextPw.length < 4) throw new Error("Le nouveau mot de passe doit contenir au moins 4 caractères");
+      const newHash = await sha256Hex(nextPw);
+      localStorage.setItem(GH_PW_HASH_KEY, newHash);
+      return { ok: true, token: `gh_staff_${newHash.slice(0, 24)}` };
     }
 
     if (url === "/api/store" && method === "GET") {
-      const { res, json } = await ghFetch(`/repos/${GH_OWNER}/${GH_REPO}/contents/data/store-data.json?ref=main`);
-      if (!res.ok) throw new Error(json.message || "Impossible de lire data/store-data.json sur GitHub.");
-      ghStoreSha = json.sha || "";
-      let text = "";
-      if (json.content) {
-        text = base64ToUtf8(json.content);
-      } else if (json.sha) {
-        const blob = await ghFetch(`/repos/${GH_OWNER}/${GH_REPO}/git/blobs/${json.sha}`);
-        if (!blob.res.ok) throw new Error("Impossible de lire le catalogue.");
-        text = base64ToUtf8(blob.json.content);
+      const pat = getGhPat();
+      let remoteStore = null;
+      if (pat) {
+        const { res, json } = await ghFetch(`/repos/${GH_OWNER}/${GH_REPO}/contents/data/store-data.json?ref=main`);
+        if (res.ok) {
+          ghStoreSha = json.sha || "";
+          let text = "";
+          if (json.content) {
+            text = base64ToUtf8(json.content);
+          } else if (json.sha) {
+            const blob = await ghFetch(`/repos/${GH_OWNER}/${GH_REPO}/git/blobs/${json.sha}`);
+            if (blob.res.ok) text = base64ToUtf8(blob.json.content);
+          }
+          if (text) remoteStore = JSON.parse(text.replace(/^\uFEFF/, ""));
+        }
       }
-      return JSON.parse(text.replace(/^\uFEFF/, ""));
+      if (!remoteStore) {
+        const res = await fetch(`../data/store-data.json?t=${Date.now()}`, { cache: "no-store" });
+        if (!res.ok) throw new Error("Impossible de charger le catalogue du Store.");
+        remoteStore = await res.json();
+      }
+      try {
+        const localRaw = localStorage.getItem(GH_STORE_OVERRIDE_KEY);
+        if (localRaw && !pat) {
+          const localObj = JSON.parse(localRaw);
+          if (localObj && localObj.updatedAt && (!remoteStore.updatedAt || localObj.updatedAt > remoteStore.updatedAt)) {
+            return localObj;
+          }
+        }
+      } catch {
+        // Ignore corrupt local override
+      }
+      return remoteStore;
     }
 
     if (url === "/api/store" && (method === "PUT" || method === "POST")) {
       const updated = { ...body, updatedAt: new Date().toISOString() };
+      localStorage.setItem(GH_STORE_OVERRIDE_KEY, JSON.stringify(updated));
+
+      const pat = getGhPat();
+      if (!pat) {
+        return { ok: true, updatedAt: updated.updatedAt, localOnly: true };
+      }
+
       const contentB64 = utf8ToBase64(JSON.stringify(updated, null, 2) + "\n");
+      if (!ghStoreSha) {
+        const cur = await ghFetch(`/repos/${GH_OWNER}/${GH_REPO}/contents/data/store-data.json?ref=main`);
+        if (cur.res.ok && cur.json.sha) ghStoreSha = cur.json.sha;
+      }
       const putOnce = async (sha) =>
         ghFetch(`/repos/${GH_OWNER}/${GH_REPO}/contents/data/store-data.json`, {
           method: "PUT",
@@ -235,23 +304,42 @@
         throw new Error(result.json.message || `Erreur publication GitHub (${result.res.status})`);
       }
       if (result.json.content && result.json.content.sha) ghStoreSha = result.json.content.sha;
-      return { ok: true, updatedAt: updated.updatedAt };
+      localStorage.removeItem(GH_STORE_OVERRIDE_KEY);
+      return { ok: true, updatedAt: updated.updatedAt, pushedGitHub: true };
+    }
+
+    if (url === "/api/store/reset" && method === "POST") {
+      localStorage.removeItem(GH_STORE_OVERRIDE_KEY);
+      const res = await fetch(`../data/store-data.json?t=${Date.now()}`, { cache: "no-store" });
+      if (!res.ok) throw new Error("Impossible de réinitialiser le catalogue.");
+      const fresh = await res.json();
+      return { ok: true, data: fresh };
     }
 
     if (url === "/api/assets" && method === "GET") {
-      const { res, json } = await ghFetch(`/repos/${GH_OWNER}/${GH_REPO}/contents/assets?ref=main`);
-      if (!res.ok || !Array.isArray(json)) return { assets: [] };
-      const imgs = json
-        .filter((f) => f.type === "file" && /\.(jpe?g|png|webp|gif)$/i.test(f.name))
-        .map((f) => `/assets/${f.name}`)
-        .sort();
-      return { assets: imgs };
+      try {
+        const { res, json } = await ghFetch(`/repos/${GH_OWNER}/${GH_REPO}/contents/assets?ref=main`);
+        if (res.ok && Array.isArray(json)) {
+          const imgs = json
+            .filter((f) => f.type === "file" && /\.(jpe?g|png|webp|gif)$/i.test(f.name))
+            .map((f) => `/assets/${f.name}`)
+            .sort();
+          if (imgs.length) return { assets: imgs };
+        }
+      } catch {
+        // Fallback to assets referenced in store-data.json
+      }
+      return { assets: collectAssetsFromStore(state.data) };
     }
 
     if (url === "/api/upload" && method === "POST") {
       const dataUrl = String(body.dataUrl || "");
       const match = dataUrl.match(/^data:image\/(jpeg|jpg|png|webp|gif);base64,(.+)$/i);
       if (!match) throw new Error("Format d'image invalide (JPG, PNG, WEBP, GIF uniquement)");
+      const pat = getGhPat();
+      if (!pat) {
+        return { ok: true, url: dataUrl, previewUrl: dataUrl };
+      }
       const extMap = { jpeg: ".jpg", jpg: ".jpg", png: ".png", webp: ".webp", gif: ".gif" };
       const ext = extMap[match[1].toLowerCase()] || ".jpg";
       const baseRaw =
@@ -273,16 +361,48 @@
       return { ok: true, url: `/assets/${safeName}`, previewUrl: dataUrl };
     }
 
-    if (url === "/api/auth/password") {
-      throw new Error("En mode GitHub Pages, gérez votre token depuis GitHub Settings -> Developer settings.");
+    if (url === "/api/staff/reviews" && method === "GET") {
+      try {
+        const list = JSON.parse(localStorage.getItem(STATIC_REVIEWS_KEY) || "[]");
+        return { reviews: Array.isArray(list) ? list : [] };
+      } catch {
+        return { reviews: [] };
+      }
     }
 
-    if (url === "/api/store/reset") {
-      throw new Error("Réinitialisation disponible uniquement en mode serveur Node.js.");
+    if (url === "/api/staff/reviews" && method === "DELETE") {
+      try {
+        const list = JSON.parse(localStorage.getItem(STATIC_REVIEWS_KEY) || "[]");
+        const next = (Array.isArray(list) ? list : []).filter((r) => r.id !== body.id);
+        localStorage.setItem(STATIC_REVIEWS_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore
+      }
+      return { ok: true };
     }
 
-    if (url.startsWith("/api/staff/")) {
-      return { orders: [], users: [], reviews: [], ok: true };
+    if (url === "/api/staff/users" && method === "GET") {
+      try {
+        const list = JSON.parse(localStorage.getItem(STATIC_USERS_KEY) || "[]");
+        return { users: Array.isArray(list) ? list : [] };
+      } catch {
+        return { users: [] };
+      }
+    }
+
+    if (url === "/api/staff/orders" && method === "GET") {
+      try {
+        const users = JSON.parse(localStorage.getItem(STATIC_USERS_KEY) || "[]");
+        const orders = [];
+        (Array.isArray(users) ? users : []).forEach((u) => {
+          (u.orders || []).forEach((o) => {
+            orders.push({ ...o, customerName: u.name, customerContact: u.identifier });
+          });
+        });
+        return { orders };
+      } catch {
+        return { orders: [] };
+      }
     }
 
     return { ok: true };
@@ -318,7 +438,13 @@
       state.data.updatedAt = res.updatedAt;
       updateSyncTimestamp();
     }
-    toast(IS_GH_PAGES ? `${successMsg} (GitHub Pages: ~30s)` : successMsg);
+    if (res.pushedGitHub) {
+      toast(`${successMsg} (GitHub Pages: ~30s)`);
+    } else if (res.localOnly) {
+      toast(`${successMsg} (Sauvegardé localement — ajoutez un token dans Paramètres pour publier à tous)`);
+    } else {
+      toast(successMsg);
+    }
   }
 
   function updateSyncTimestamp() {
@@ -336,18 +462,6 @@
   // Auth Flow
   // =========================================================================
   async function checkAuthAndBoot() {
-    if (IS_GH_PAGES) {
-      const lbl = document.getElementById("login-label");
-      const inp = document.getElementById("login-password");
-      const help = document.getElementById("gh-login-help");
-      const btn = document.getElementById("login-submit-btn");
-      const sub = document.getElementById("login-subtitle");
-      if (lbl) lbl.textContent = `Token GitHub (${GH_OWNER}/${GH_REPO})`;
-      if (inp) inp.placeholder = "ghp_... ou github_pat_...";
-      if (help) help.classList.remove("hidden");
-      if (btn) btn.textContent = "Se connecter (Mode En Ligne GitHub)";
-      if (sub) sub.textContent = "Gestion en direct 24/7 des produits, prix, images et textes publiés sur GitHub Pages.";
-    }
     if (window.location.protocol === "file:") {
       showLogin();
       const errEl = document.getElementById("login-error");
@@ -778,6 +892,16 @@
       document.getElementById("pf-cfg-yt").value = pf.youtubeUrl || "https://www.youtube.com/@9ahawajiyt";
       document.getElementById("pf-cfg-fb").value =
         pf.facebookUrl || "https://www.facebook.com/mohamed.ksiksi001?mibextid=wwXIfr&mibextid=wwXIfr";
+    }
+    if (IS_GH_PAGES) {
+      const ghBox = document.getElementById("gh-sync-box");
+      const ghStatus = document.getElementById("gh-sync-status");
+      if (ghBox) ghBox.classList.remove("hidden");
+      if (ghStatus) {
+        ghStatus.textContent = getGhPat()
+          ? `Connecté à ${GH_OWNER}/${GH_REPO} ✓ — chaque modification est publiée automatiquement pour tous les clients (~30s).`
+          : `Mode local actif : ajoutez un token GitHub une seule fois pour publier automatiquement pour tous les visiteurs de GitHub Pages.`;
+      }
     }
   }
 
@@ -1431,6 +1555,38 @@
         toast(err.message, true);
       }
     });
+
+    // Optional GitHub Sync PAT (GitHub Pages Online Mode)
+    const ghPatForm = document.getElementById("gh-pat-form");
+    if (ghPatForm) {
+      ghPatForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const inp = document.getElementById("gh-pat-input");
+        const tok = (inp?.value || "").trim();
+        if (!tok) return toast("Collez votre token GitHub.", true);
+        try {
+          const { res, json } = await ghFetch(`/repos/${GH_OWNER}/${GH_REPO}`, {}, tok);
+          if (!res.ok || !json.permissions || !json.permissions.push) {
+            throw new Error(`Token invalide ou sans permission d'écriture sur ${GH_OWNER}/${GH_REPO}.`);
+          }
+          localStorage.setItem(GH_PAT_KEY, tok);
+          inp.value = "";
+          renderSettings();
+          toast("GitHub Sync activé ✓ Toutes vos modifications seront publiées en direct !");
+        } catch (err) {
+          toast(err.message, true);
+        }
+      });
+    }
+    const ghPatClear = document.getElementById("gh-pat-clear-btn");
+    if (ghPatClear) {
+      ghPatClear.addEventListener("click", () => {
+        localStorage.removeItem(GH_PAT_KEY);
+        ghStoreSha = "";
+        renderSettings();
+        toast("GitHub Sync déconnecté");
+      });
+    }
 
     // Export JSON Backup
     document.getElementById("export-json-btn").addEventListener("click", () => {

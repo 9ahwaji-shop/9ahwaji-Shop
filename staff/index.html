@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800&family=Chakra+Petch:wght@600;700&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./staff.css?v=8" />
+  <link rel="stylesheet" href="./staff.css?v=9" />
 </head>
 <body>
   <!-- Staff Login Gate -->
@@ -26,10 +26,6 @@
         <div class="field">
           <label for="login-password" id="login-label">Mot de passe Staff</label>
           <input type="password" id="login-password" placeholder="Entrez le mot de passe..." autocomplete="current-password" required />
-          <small class="hint hidden" id="gh-login-help">
-            Mode En Ligne GitHub Pages : collez un token GitHub (<strong>Contents: Read &amp; Write</strong> sur <code>9ahwaji-Shop</code>) — stocké uniquement dans votre navigateur.
-            <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer" style="color:var(--gold);text-decoration:underline;">Créer un token ici ↗</a>
-          </small>
         </div>
         <div class="login-error" id="login-error" role="alert"></div>
         <button type="submit" class="sbtn sbtn-gold sbtn-full" id="login-submit-btn">Se connecter au Staff App</button>
@@ -318,6 +314,23 @@
               <button type="button" class="sbtn sbtn-outline" id="export-json-btn">Télécharger Backup JSON</button>
               <button type="button" class="sbtn sbtn-danger" id="reset-store-btn">↺ Réinitialiser le Catalogue</button>
             </div>
+
+            <div id="gh-sync-box" class="hidden">
+              <hr class="divider" />
+              <h3>Publication Globale GitHub (Optionnel)</h3>
+              <p class="muted" id="gh-sync-status">Connectez un token GitHub une seule fois pour que chaque modification soit publiée automatiquement pour tous les visiteurs de GitHub Pages.</p>
+              <form id="gh-pat-form" class="form-stack">
+                <div class="field">
+                  <label for="gh-pat-input">Token GitHub (Contents: Read &amp; Write sur 9ahwaji-Shop)</label>
+                  <input type="password" id="gh-pat-input" placeholder="github_pat_... ou ghp_..." autocomplete="off" />
+                  <small class="hint">Stocké uniquement dans votre navigateur. <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer" style="color:var(--gold);text-decoration:underline;">Créer un token ↗</a></small>
+                </div>
+                <div class="backup-actions">
+                  <button type="submit" class="sbtn sbtn-wa">Connecter GitHub Sync</button>
+                  <button type="button" class="sbtn sbtn-ghost" id="gh-pat-clear-btn">Déconnecter</button>
+                </div>
+              </form>
+            </div>
           </section>
         </div>
       </main>
@@ -485,6 +498,6 @@
   <!-- Toast Container -->
   <div class="toast-container" id="staff-toasts" aria-live="polite"></div>
 
-  <script src="./staff.js?v=8"></script>
+  <script src="./staff.js?v=9"></script>
 </body>
 </html>

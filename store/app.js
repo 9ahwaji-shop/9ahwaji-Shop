@@ -327,7 +327,20 @@
       const endpoint = IS_STATIC_HOST ? `./data/store-data.json?t=${Date.now()}` : "/api/store";
       const res = await fetch(endpoint, { cache: "no-store" });
       if (!res.ok) return;
-      const live = await res.json();
+      let live = await res.json();
+      if (IS_STATIC_HOST) {
+        try {
+          const overrideRaw = localStorage.getItem("9ahwaji_gh_store_override_v1");
+          if (overrideRaw) {
+            const ov = JSON.parse(overrideRaw);
+            if (ov && ov.updatedAt && (!live.updatedAt || ov.updatedAt > live.updatedAt)) {
+              live = ov;
+            }
+          }
+        } catch {
+          // Ignore malformed local override
+        }
+      }
       if (live.config) storeData.config = { ...storeData.config, ...live.config };
       if (live.translations) {
         Object.keys(live.translations).forEach((lng) => {
