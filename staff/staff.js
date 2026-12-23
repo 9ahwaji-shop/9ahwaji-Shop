@@ -793,9 +793,17 @@
     const cur = state.data.config.currency || "DT";
 
     const rows = getUnifiedProducts().filter((entry) => {
-      const { bucket, item } = entry;
+      const { bucket, sectionKey, item } = entry;
       if (state.catFilter === "hidden") {
         if (!item.hidden) return false;
+      } else if (state.catFilter === "diamonds_2026") {
+        if (bucket !== "diamonds" || item.special || item.era === "FF 2019") return false;
+      } else if (state.catFilter === "diamonds_2019") {
+        if (bucket !== "diamonds" || item.era !== "FF 2019") return false;
+      } else if (state.catFilter === "vip") {
+        const isVipDiamond = bucket === "diamonds" && Boolean(item.special) && item.era !== "FF 2019";
+        const isPassSkin = bucket === "skins" && item.subcat === "passes";
+        if (!isVipDiamond && !isPassSkin) return false;
       } else if (state.catFilter === "diamonds") {
         if (bucket !== "diamonds") return false;
       } else if (state.catFilter === "codes") {
@@ -1021,6 +1029,14 @@
   // =========================================================================
   // Product Modal (Add / Edit)
   // =========================================================================
+  function formatAssetLabel(url) {
+    const file = String(url || "").split("/").pop() || "";
+    return file
+      .replace(/\.[^.]+$/, "")
+      .replace(/[-_]+/g, " ")
+      .replace(/\b\w/g, (c) => c.toUpperCase());
+  }
+
   function renderAssetGallery(selectedUrl) {
     const gal = document.getElementById("asset-gallery");
     const normalizedSelected = /^data:/i.test(String(selectedUrl || "")) ? "" : assetUrl(selectedUrl);
@@ -1028,8 +1044,9 @@
       .filter((u) => u && !/^data:/i.test(u))
       .map(
         (url) => `
-      <button type="button" class="gallery-item ${normalizedSelected && assetUrl(url) === normalizedSelected ? "selected" : ""}" data-pick-asset="${escapeHtml(assetUrl(url))}" title="${escapeHtml(assetUrl(url))}">
-        <img src="${escapeHtml(previewAssetUrl(url))}" data-raw-src="${escapeHtml(assetUrl(url))}" alt="" loading="lazy" />
+      <button type="button" class="gallery-item ${normalizedSelected && assetUrl(url) === normalizedSelected ? "selected" : ""}" data-pick-asset="${escapeHtml(assetUrl(url))}" title="${escapeHtml(formatAssetLabel(url))}">
+        <img src="${escapeHtml(previewAssetUrl(url))}" data-raw-src="${escapeHtml(assetUrl(url))}" alt="${escapeHtml(formatAssetLabel(url))}" loading="lazy" />
+        <span>${escapeHtml(formatAssetLabel(url))}</span>
       </button>
     `
       )
@@ -1089,6 +1106,9 @@
     document.getElementById("p-visible").checked = isEdit ? !item.hidden : true;
     document.getElementById("p-instock").checked = isEdit ? item.inStock !== false : true;
     document.getElementById("p-spotlight").checked = isEdit ? isProductFeatured(item.id) : false;
+
+    const advEl = document.getElementById("prod-advanced");
+    if (advEl) advEl.open = false;
 
     document.getElementById("prod-modal-backdrop").classList.add("open");
     document.getElementById("prod-modal-backdrop").setAttribute("aria-hidden", "false");
@@ -1225,11 +1245,10 @@
   function switchTab(tab) {
     state.activeTab = tab;
     const titles = {
-      products: "Gestion des Produits & Prix",
-      orders: "Commandes Reçues du Store",
-      texts: "Modifier les Textes du Site (Klem)",
-      reviews: "Clients Inscrits & FAQ",
-      settings: "Paramètres Store & Sécurité"
+      products: "Produits & Prix",
+      orders: "Commandes, Avis & Clients",
+      texts: "Textes & FAQ",
+      settings: "Paramètres & Sync GitHub"
     };
     document.getElementById("topbar-title").textContent = titles[tab] || "Staff App";
 
@@ -1241,19 +1260,15 @@
     });
 
     if (tab === "orders" && state.token) {
-      api("/api/staff/orders")
-        .then((res) => {
-          state.orders = res.orders || [];
-          renderOrders();
-        })
-        .catch(() => {});
-    } else if (tab === "reviews" && state.token) {
       Promise.all([
+        api("/api/staff/orders").catch(() => ({ orders: state.orders })),
         api("/api/staff/users").catch(() => ({ users: state.users })),
         api("/api/staff/reviews").catch(() => ({ reviews: state.reviews }))
-      ]).then(([uRes, rRes]) => {
+      ]).then(([oRes, uRes, rRes]) => {
+        state.orders = oRes.orders || [];
         state.users = uRes.users || [];
         state.reviews = rRes.reviews || [];
+        renderOrders();
         renderReviewsAndFaqs();
       });
     }

@@ -113,7 +113,7 @@
       "cat_d26_title": "Diamonds FF 2026 (ID)",
       "cat_d26_desc": "110 • 583 • 1,188 • 2,420 Diamonds bel ID barka (D17/Flouci & Ooredoo/Orange).",
       "cat_d19_title": "Diamonds FF 2019 (OG)",
-      "cat_d19_desc": "Packs OG FF 2019, Recarga Misteriosa & Recarga de Ouro.",
+      "cat_d19_desc": "150 • 370 • 600 • 1,200 • 2,500 • 3,700 • 5,900 • 22,700 Diamonds (men 4 l'80 DT).",
       "cat_vip_title": "VIP 7j / 30j & Passes",
       "cat_vip_desc": "Abonnement 7 jours (8/10 DT), 30 jours (40/45 DT) & Booyah Pass.",
       "cat_codes_title": "Codet & Combos Armes",
@@ -285,7 +285,7 @@
       "cat_d26_title": "Diamants FF 2026 (ID)",
       "cat_d26_desc": "110 • 583 • 1,188 • 2,420 Diamants par ID (D17/Flouci & Ooredoo/Orange).",
       "cat_d19_title": "Diamants FF 2019 (OG)",
-      "cat_d19_desc": "Packs OG FF 2019, Recarga Misteriosa & Recarga de Ouro.",
+      "cat_d19_desc": "150 • 370 • 600 • 1 200 • 2 500 • 3 700 • 5 900 • 22 700 Diamants (4 à 80 DT).",
       "cat_vip_title": "VIP 7j / 30j & Pass",
       "cat_vip_desc": "Abonnement 7 jours (8/10 DT), 30 jours (40/45 DT) & Booyah Pass.",
       "cat_codes_title": "Codes & Combos Armes",
@@ -457,7 +457,7 @@
       "cat_d26_title": "FF 2026 Diamonds (ID)",
       "cat_d26_desc": "110 • 583 • 1,188 • 2,420 Diamonds by UID (D17/Flouci & Ooredoo/Orange).",
       "cat_d19_title": "FF 2019 Diamonds (OG)",
-      "cat_d19_desc": "Classic FF 2019 OG packs, Mystery Top-Up & Gold Recharge.",
+      "cat_d19_desc": "150 • 370 • 600 • 1,200 • 2,500 • 3,700 • 5,900 • 22,700 Diamonds (4 to 80 DT).",
       "cat_vip_title": "VIP 7d / 30d & Passes",
       "cat_vip_desc": "Weekly VIP (8/10 DT), Monthly VIP (40/45 DT) & Booyah Pass.",
       "cat_codes_title": "Codes & Weapon Combos",
@@ -629,7 +629,7 @@
       "cat_d26_title": "جواهر FF 2026 (ID)",
       "cat_d26_desc": "110 • 583 • 1,188 • 2,420 جوهرة عبر الـ ID فقط (D17 / Flouci / Ooredoo / Orange).",
       "cat_d19_title": "جواهر FF 2019 (OG)",
-      "cat_d19_desc": "باقات FF 2019 الأصلية، الشحن الغامض وشحن الذهب.",
+      "cat_d19_desc": "150 • 370 • 600 • 1,200 • 2,500 • 3,700 • 5,900 • 22,700 جوهرة (من 4 إلى 80 د).",
       "cat_vip_title": "عضويات VIP وباسات",
       "cat_vip_desc": "عضوية أسبوع (8/10 DT)، عضوية شهر (40/45 DT) وبويا باس.",
       "cat_codes_title": "أكواد وباقات كومبو",
@@ -763,7 +763,7 @@
       "subtitle": "Complete Naruto MegaLuck bundle with golden Chakra effects — fast UID delivery via WhatsApp.",
       "badge": "HOT COLLAB",
       "badgeClass": "rarity-gold",
-      "image": "/assets/IMG-20261220-WA0021.jpg",
+      "image": "/assets/megaluck-naruto.jpg",
       "mediaMode": "cover"
     },
     {
@@ -773,7 +773,7 @@
       "subtitle": "The iconic Blue Top Criminal suit — mythic OG skin available now at 9ahwaji Store.",
       "badge": "MYTHIC OG",
       "badgeClass": "rarity-cyan",
-      "image": "/assets/IMG-20261220-WA0018.jpg",
+      "image": "/assets/top-criminal-azul.jpg",
       "mediaMode": "cover"
     },
     {
@@ -783,7 +783,7 @@
       "subtitle": "Damage ++ • Rate of Fire + • A classic powerhouse for Ranked and Clash Squad.",
       "badge": "ATTRIBUTED",
       "badgeClass": "rarity-red",
-      "image": "/assets/IMG-20261220-WA0000.jpg",
+      "image": "/assets/ak-dragao-flamejante.jpg",
       "mediaMode": "cover"
     },
     {
@@ -793,7 +793,7 @@
       "subtitle": "All 3 transformations in one exclusive MegaLuck pack: Ben 10, Heatblast, and Alien X.",
       "badge": "TRIPLE PACK",
       "badgeClass": "rarity-green",
-      "image": "/assets/IMG-20261220-WA0023.jpg",
+      "image": "/assets/megaluck-ben10.jpg",
       "mediaMode": "contain"
     },
     {
@@ -803,7 +803,7 @@
       "subtitle": "The legendary Arctic Blue outfit — rare glacial style to stand out in every lobby.",
       "badge": "OG LEGEND",
       "badgeClass": "rarity-cyan",
-      "image": "/assets/IMG-20261220-WA0010.jpg",
+      "image": "/assets/azul-artico.jpg",
       "mediaMode": "cover"
     },
     {
@@ -813,7 +813,7 @@
       "subtitle": "3 legendary attributed weapons combined in one value pack with fast WhatsApp delivery.",
       "badge": "MEGA COMBO",
       "badgeClass": "rarity-purple",
-      "image": "/assets/IMG-20261220-WA0020.jpg",
+      "image": "/assets/pack-trio-armes-or.jpg",
       "mediaMode": "cover"
     }
   ],
@@ -827,7 +827,7 @@
       "bonus": "Top-Up ID Only",
       "price": 4,
       "priceRecharge": 5,
-      "image": "/assets/IMG-20261220-WA0014.jpg",
+      "image": "/assets/recarga-misteriosa-diamonds.jpg",
       "mediaMode": "contain",
       "tag": "",
       "specs": [
@@ -846,7 +846,7 @@
       "bonus": "Top-Up ID Only",
       "price": 18,
       "priceRecharge": 20,
-      "image": "/assets/IMG-20261220-WA0014.jpg",
+      "image": "/assets/recarga-misteriosa-diamonds.jpg",
       "mediaMode": "contain",
       "tag": "popular",
       "specs": [
@@ -865,7 +865,7 @@
       "bonus": "Top-Up ID Only",
       "price": 35,
       "priceRecharge": 40,
-      "image": "/assets/IMG-20261220-WA0014.jpg",
+      "image": "/assets/recarga-misteriosa-diamonds.jpg",
       "mediaMode": "contain",
       "tag": "",
       "specs": [
@@ -884,7 +884,7 @@
       "bonus": "Top-Up ID Only",
       "price": 70,
       "priceRecharge": 80,
-      "image": "/assets/IMG-20261220-WA0014.jpg",
+      "image": "/assets/recarga-misteriosa-diamonds.jpg",
       "mediaMode": "contain",
       "tag": "best",
       "specs": [
@@ -904,7 +904,7 @@
       "bonus": "7-Day Membership • ID",
       "price": 8,
       "priceRecharge": 10,
-      "image": "/assets/IMG-20261220-WA0014.jpg",
+      "image": "/assets/recarga-misteriosa-diamonds.jpg",
       "mediaMode": "contain",
       "tag": "popular",
       "specs": [
@@ -924,7 +924,7 @@
       "bonus": "30-Day Membership • ID",
       "price": 40,
       "priceRecharge": 45,
-      "image": "/assets/IMG-20261220-WA0025.jpg",
+      "image": "/assets/recarga-de-ouro.jpg",
       "mediaMode": "contain",
       "tag": "best",
       "specs": [
@@ -935,80 +935,148 @@
       "desc": "Monthly VIP 30-day membership by UID only — 40 DT (D17 / Flouci) or 45 DT (Ooredoo / Orange)."
     },
     {
-      "id": "d19-110",
+      "id": "d19-150",
       "era": "FF 2019",
       "category": "diamonds",
-      "name": "110 Diamonds OG (FF 2019)",
-      "amount": "110 Diamonds",
-      "bonus": "FF 2019 • ID Only",
+      "name": "150 Diamonds (FF 2019)",
+      "amount": "150 Diamonds",
+      "bonus": "FF 2019 • Instant Top-Up",
       "price": 4,
-      "priceRecharge": 5,
-      "image": "/assets/IMG-20261220-WA0025.jpg",
+      "image": "/assets/ff2019-diamonds-150.jpg",
       "mediaMode": "contain",
       "tag": "",
       "specs": [
-        "110 FF 2019 Diamonds by UID",
-        "D17 / Flouci: 4 DT",
-        "Ooredoo / Orange: 5 DT"
+        "150 FF 2019 Diamonds",
+        "Fast & Safe UID Delivery (1–5 min)",
+        "Official 9ahwaji Store Rate: 4 DT"
       ],
-      "desc": "110 FF 2019 Diamonds pack by UID — 4 DT (D17 / Flouci) or 5 DT (Ooredoo / Orange)."
+      "desc": "150 Diamonds top-up for Free Fire 2019 — 4 DT, instant & secure delivery via WhatsApp."
     },
     {
-      "id": "d19-583",
+      "id": "d19-370",
       "era": "FF 2019",
       "category": "diamonds",
-      "name": "583 Diamonds OG (FF 2019)",
-      "amount": "583 Diamonds",
-      "bonus": "FF 2019 • ID Only",
-      "price": 18,
-      "priceRecharge": 20,
-      "image": "/assets/IMG-20261220-WA0025.jpg",
+      "name": "370 Diamonds (FF 2019)",
+      "amount": "370 Diamonds",
+      "bonus": "FF 2019 • Instant Top-Up",
+      "price": 6,
+      "image": "/assets/ff2019-diamonds-370.jpg",
+      "mediaMode": "contain",
+      "tag": "",
+      "specs": [
+        "370 FF 2019 Diamonds",
+        "Fast & Safe UID Delivery (1–5 min)",
+        "Official 9ahwaji Store Rate: 6 DT"
+      ],
+      "desc": "370 Diamonds top-up for Free Fire 2019 — 6 DT, instant & secure delivery via WhatsApp."
+    },
+    {
+      "id": "d19-600",
+      "era": "FF 2019",
+      "category": "diamonds",
+      "name": "600 Diamonds (FF 2019)",
+      "amount": "600 Diamonds",
+      "bonus": "FF 2019 • Instant Top-Up",
+      "price": 7,
+      "image": "/assets/ff2019-diamonds-600.jpg",
+      "mediaMode": "contain",
+      "tag": "",
+      "specs": [
+        "600 FF 2019 Diamonds",
+        "Fast & Safe UID Delivery (1–5 min)",
+        "Official 9ahwaji Store Rate: 7 DT"
+      ],
+      "desc": "600 Diamonds top-up for Free Fire 2019 — 7 DT, instant & secure delivery via WhatsApp."
+    },
+    {
+      "id": "d19-1200",
+      "era": "FF 2019",
+      "category": "diamonds",
+      "name": "1,200 Diamonds (FF 2019)",
+      "amount": "1,200 Diamonds",
+      "bonus": "FF 2019 • Most Popular",
+      "price": 12,
+      "image": "/assets/ff2019-diamonds-1200.jpg",
       "mediaMode": "contain",
       "tag": "popular",
       "specs": [
-        "583 FF 2019 Diamonds by UID",
-        "D17 / Flouci: 18 DT",
-        "Ooredoo / Orange: 20 DT"
+        "1,200 FF 2019 Diamonds",
+        "Fast & Safe UID Delivery (1–5 min)",
+        "Official 9ahwaji Store Rate: 12 DT"
       ],
-      "desc": "583 FF 2019 Diamonds pack by UID — 18 DT (D17 / Flouci) or 20 DT (Ooredoo / Orange)."
+      "desc": "1,200 Diamonds top-up for Free Fire 2019 — 12 DT, instant & secure delivery via WhatsApp."
     },
     {
-      "id": "d19-1188",
+      "id": "d19-2500",
       "era": "FF 2019",
       "category": "diamonds",
-      "name": "1,188 Diamonds OG (FF 2019)",
-      "amount": "1,188 Diamonds",
-      "bonus": "FF 2019 • ID Only",
-      "price": 35,
-      "priceRecharge": 40,
-      "image": "/assets/IMG-20261220-WA0025.jpg",
+      "name": "2,500 Diamonds (FF 2019)",
+      "amount": "2,500 Diamonds",
+      "bonus": "FF 2019 • Instant Top-Up",
+      "price": 18.5,
+      "image": "/assets/ff2019-diamonds-2500.jpg",
       "mediaMode": "contain",
       "tag": "",
       "specs": [
-        "1,188 FF 2019 Diamonds by UID",
-        "D17 / Flouci: 35 DT",
-        "Ooredoo / Orange: 40 DT"
+        "2,500 FF 2019 Diamonds",
+        "Fast & Safe UID Delivery (1–5 min)",
+        "Official 9ahwaji Store Rate: 18.5 DT"
       ],
-      "desc": "1,188 FF 2019 Diamonds pack by UID — 35 DT (D17 / Flouci) or 40 DT (Ooredoo / Orange)."
+      "desc": "2,500 Diamonds top-up for Free Fire 2019 — 18.5 DT, instant & secure delivery via WhatsApp."
     },
     {
-      "id": "d19-2420",
+      "id": "d19-3700",
       "era": "FF 2019",
       "category": "diamonds",
-      "name": "2,420 Diamonds OG (FF 2019)",
-      "amount": "2,420 Diamonds",
-      "bonus": "FF 2019 • ID Only",
-      "price": 70,
-      "priceRecharge": 80,
-      "image": "/assets/IMG-20261220-WA0025.jpg",
+      "name": "3,700 Diamonds (FF 2019)",
+      "amount": "3,700 Diamonds",
+      "bonus": "FF 2019 • Instant Top-Up",
+      "price": 31,
+      "image": "/assets/ff2019-diamonds-3700.jpg",
+      "mediaMode": "contain",
+      "tag": "",
+      "specs": [
+        "3,700 FF 2019 Diamonds",
+        "Fast & Safe UID Delivery (1–5 min)",
+        "Official 9ahwaji Store Rate: 31 DT"
+      ],
+      "desc": "3,700 Diamonds top-up for Free Fire 2019 — 31 DT, instant & secure delivery via WhatsApp."
+    },
+    {
+      "id": "d19-5900",
+      "era": "FF 2019",
+      "category": "diamonds",
+      "name": "5,900 Diamonds (FF 2019)",
+      "amount": "5,900 Diamonds",
+      "bonus": "FF 2019 • Pro Pack",
+      "price": 43,
+      "image": "/assets/ff2019-diamonds-5900.jpg",
+      "mediaMode": "contain",
+      "tag": "",
+      "specs": [
+        "5,900 FF 2019 Diamonds",
+        "Fast & Safe UID Delivery (1–5 min)",
+        "Official 9ahwaji Store Rate: 43 DT"
+      ],
+      "desc": "5,900 Diamonds top-up for Free Fire 2019 — 43 DT, instant & secure delivery via WhatsApp."
+    },
+    {
+      "id": "d19-22700",
+      "era": "FF 2019",
+      "category": "diamonds",
+      "name": "22,700 Diamonds (FF 2019)",
+      "amount": "22,700 Diamonds",
+      "bonus": "FF 2019 • Mega Pack",
+      "price": 80,
+      "image": "/assets/ff2019-diamonds-22700.jpg",
       "mediaMode": "contain",
       "tag": "best",
       "specs": [
-        "2,420 FF 2019 Diamonds by UID",
-        "D17 / Flouci: 70 DT",
-        "Ooredoo / Orange: 80 DT"
+        "22,700 FF 2019 Diamonds",
+        "Fast & Safe UID Delivery (1–5 min)",
+        "Official 9ahwaji Store Rate: 80 DT"
       ],
-      "desc": "2,420 FF 2019 Diamonds pack by UID — 70 DT (D17 / Flouci) or 80 DT (Ooredoo / Orange)."
+      "desc": "22,700 Diamonds Mega Pack for Free Fire 2019 — 80 DT, best value with instant WhatsApp delivery."
     },
     {
       "id": "rec-misteriosa",
@@ -1020,7 +1088,7 @@
       "bonus": "Bonus Mystère",
       "price": 20,
       "priceRecharge": 25,
-      "image": "/assets/IMG-20261220-WA0014.jpg",
+      "image": "/assets/recarga-misteriosa-diamonds.jpg",
       "mediaMode": "contain",
       "tag": "",
       "specs": [
@@ -1040,7 +1108,7 @@
       "bonus": "Boost Or",
       "price": 15,
       "priceRecharge": 18,
-      "image": "/assets/IMG-20261220-WA0025.jpg",
+      "image": "/assets/recarga-de-ouro.jpg",
       "mediaMode": "contain",
       "tag": "",
       "specs": [
@@ -1060,7 +1128,7 @@
       "codePreview": "9HWJ-CMB3-XXXX-ATRB",
       "badge": "HOT COMBO",
       "price": 49,
-      "image": "/assets/IMG-20261220-WA0001.jpg",
+      "image": "/assets/combo-3-skins-atributadas.jpg",
       "mediaMode": "cover",
       "specs": [
         "SCAR Cupido (Dano+ / Vel++)",
@@ -1077,7 +1145,7 @@
       "codePreview": "9HWJ-TRIO-XXXX-GOLD",
       "badge": "MEGA PACK",
       "price": 69,
-      "image": "/assets/IMG-20261220-WA0020.jpg",
+      "image": "/assets/pack-trio-armes-or.jpg",
       "mediaMode": "cover",
       "specs": [
         "M4A1 Fúria Griffin (Or)",
@@ -1094,7 +1162,7 @@
       "codePreview": "9HWJ-MYST-XXXX-2026",
       "badge": "INSTANT CODE",
       "price": 22,
-      "image": "/assets/IMG-20261220-WA0014.jpg",
+      "image": "/assets/recarga-misteriosa-diamonds.jpg",
       "mediaMode": "contain",
       "specs": [
         "Code cadeau activable sans mot de passe",
@@ -1111,7 +1179,7 @@
       "codePreview": "9HWJ-UNIC-XXXX-INCU",
       "badge": "INCUBADORA",
       "price": 55,
-      "image": "/assets/IMG-20261220-WA0004.jpg",
+      "image": "/assets/ak-unicornio-raivoso.jpg",
       "mediaMode": "contain",
       "specs": [
         "Era Dourada • Era do Gelo • Lava • Violeta",
@@ -1128,7 +1196,7 @@
       "codePreview": "9HWJ-KTNA-XXXX-MOON",
       "badge": "BLOOD MOON",
       "price": 19,
-      "image": "/assets/IMG-20261220-WA0012.jpg",
+      "image": "/assets/katana-lua-sangrenta.jpg",
       "mediaMode": "cover",
       "specs": [
         "Katana Blood Moon à flammes rouges",
@@ -1145,7 +1213,7 @@
       "codePreview": "9HWJ-OURO-XXXX-2019",
       "badge": "GOLD VIP",
       "price": 14,
-      "image": "/assets/IMG-20261220-WA0025.jpg",
+      "image": "/assets/recarga-de-ouro.jpg",
       "mediaMode": "contain",
       "specs": [
         "Pack Or massif FF 2019",
@@ -1164,7 +1232,7 @@
       "rarityClass": "rarity-cyan",
       "name": "Top Criminal Azul (Blue Criminal)",
       "price": 65,
-      "image": "/assets/IMG-20261220-WA0018.jpg",
+      "image": "/assets/top-criminal-azul.jpg",
       "mediaMode": "cover",
       "specs": [
         "Bundle complet Top Criminal Bleu",
@@ -1181,7 +1249,7 @@
       "rarityClass": "rarity-cyan",
       "name": "Conjunto Azul Ártico (Arctic Blue)",
       "price": 59,
-      "image": "/assets/IMG-20261220-WA0010.jpg",
+      "image": "/assets/azul-artico.jpg",
       "mediaMode": "cover",
       "specs": [
         "Ensemble complet Arctic Blue",
@@ -1198,7 +1266,7 @@
       "rarityClass": "rarity-purple",
       "name": "Skins Lua Sangrenta (Samouraï Oni)",
       "price": 54,
-      "image": "/assets/IMG-20261220-WA0009.jpg",
+      "image": "/assets/skins-lua-sangrenta.jpg",
       "mediaMode": "cover",
       "specs": [
         "Armure Samouraï & Masque Oni cornu",
@@ -1215,7 +1283,7 @@
       "rarityClass": "rarity-red",
       "name": "Calça Angelical Vermelha (Rouge)",
       "price": 42,
-      "image": "/assets/IMG-20261220-WA0011.jpg",
+      "image": "/assets/calca-angelical-vermelha.jpg",
       "mediaMode": "cover",
       "specs": [
         "Pantalon Angelical Rouge iconique",
@@ -1232,7 +1300,7 @@
       "rarityClass": "rarity-purple",
       "name": "Calça Angelical Rosa (Rose)",
       "price": 42,
-      "image": "/assets/IMG-20261220-WA0015.jpg",
+      "image": "/assets/calca-angelical-rosa.jpg",
       "mediaMode": "cover",
       "specs": [
         "Pantalon Angelical Rose rare",
@@ -1249,7 +1317,7 @@
       "rarityClass": "rarity-gold",
       "name": "Gola Alta Preta (Pull Noir OG)",
       "price": 29,
-      "image": "/assets/IMG-20261220-WA0008.jpg",
+      "image": "/assets/gola-alta-preta.jpg",
       "mediaMode": "cover",
       "specs": [
         "Le haut noir col roulé le plus célèbre",
@@ -1266,7 +1334,7 @@
       "rarityClass": "rarity-purple",
       "name": "Cabelo Sombra Roxa (Cheveux Blancs)",
       "price": 32,
-      "image": "/assets/IMG-20261220-WA0019.jpg",
+      "image": "/assets/cabelo-sombra-roxa.jpg",
       "mediaMode": "cover",
       "specs": [
         "Coiffure blanche légendaire Sombra Roxa",
@@ -1283,7 +1351,7 @@
       "rarityClass": "rarity-purple",
       "name": "Skin Ragnarok (Cheveux Bleus & Ailes)",
       "price": 35,
-      "image": "/assets/IMG-20261220-WA0016.jpg",
+      "image": "/assets/skin-ragnarok.jpg",
       "mediaMode": "cover",
       "specs": [
         "Cheveux bleus + petites ailes démoniaques",
@@ -1300,7 +1368,7 @@
       "rarityClass": "rarity-cyan",
       "name": "Coelho Guerreiro (Bunny Warrior)",
       "price": 45,
-      "image": "/assets/IMG-20261220-WA0026.jpg",
+      "image": "/assets/coelho-guerreiro.jpg",
       "mediaMode": "cover",
       "specs": [
         "Bundle complet Bunny Warrior Bleu",
@@ -1317,7 +1385,7 @@
       "rarityClass": "rarity-gold",
       "name": "Skin Besta Graciosa (Prince Royal)",
       "price": 38,
-      "image": "/assets/IMG-20261220-WA0022.jpg",
+      "image": "/assets/skin-besta-graciosa.jpg",
       "mediaMode": "contain",
       "specs": [
         "Tenue royale blanc, bleu & or",
@@ -1334,7 +1402,7 @@
       "rarityClass": "rarity-purple",
       "name": "Skin Guardião Rosa (Pink Guardian)",
       "price": 36,
-      "image": "/assets/IMG-20261220-WA0024.jpg",
+      "image": "/assets/skin-guardiao-rosa.jpg",
       "mediaMode": "contain",
       "specs": [
         "Armure Guardião Rosa complète",
@@ -1351,7 +1419,7 @@
       "rarityClass": "rarity-red",
       "name": "AK Dragão Flamejante (Flaming Dragon)",
       "price": 34,
-      "image": "/assets/IMG-20261220-WA0000.jpg",
+      "image": "/assets/ak-dragao-flamejante.jpg",
       "mediaMode": "cover",
       "specs": [
         "Dano ++ (Double Dégâts)",
@@ -1368,7 +1436,7 @@
       "rarityClass": "rarity-purple",
       "name": "SCAR Cupido (Cupid SCAR)",
       "price": 32,
-      "image": "/assets/IMG-20261220-WA0005.jpg",
+      "image": "/assets/scar-cupido.jpg",
       "mediaMode": "cover",
       "specs": [
         "Velocidade de disparo ++",
@@ -1385,7 +1453,7 @@
       "rarityClass": "rarity-red",
       "name": "SCAR Lua Sangrenta (Blood Moon)",
       "price": 36,
-      "image": "/assets/IMG-20261220-WA0007.jpg",
+      "image": "/assets/scar-lua-sangrenta.jpg",
       "mediaMode": "cover",
       "specs": [
         "Dano ++ • Alcance +",
@@ -1402,7 +1470,7 @@
       "rarityClass": "rarity-purple",
       "name": "MP40 Coelho Maluco (Crazy Bunny)",
       "price": 29,
-      "image": "/assets/IMG-20261220-WA0003.jpg",
+      "image": "/assets/mp40-coelho-maluco.jpg",
       "mediaMode": "cover",
       "specs": [
         "Alcance ++ • Dano +",
@@ -1419,7 +1487,7 @@
       "rarityClass": "rarity-cyan",
       "name": "MP40 Invernal (Winterlands MP40)",
       "price": 28,
-      "image": "/assets/IMG-20261220-WA0017.jpg",
+      "image": "/assets/mp40-invernal.jpg",
       "mediaMode": "cover",
       "specs": [
         "Velocidade de disparo ++",
@@ -1436,7 +1504,7 @@
       "rarityClass": "rarity-green",
       "name": "MP40 Ano Novo (New Year MP40)",
       "price": 26,
-      "image": "/assets/IMG-20261220-WA0013.jpg",
+      "image": "/assets/mp40-ano-novo.jpg",
       "mediaMode": "cover",
       "specs": [
         "Dano + • Precisão +",
@@ -1453,7 +1521,7 @@
       "rarityClass": "rarity-cyan",
       "name": "Groza Invernal (Winterlands Groza)",
       "price": 25,
-      "image": "/assets/IMG-20261220-WA0002.jpg",
+      "image": "/assets/groza-invernal.jpg",
       "mediaMode": "cover",
       "specs": [
         "Velocidade de disparo +",
@@ -1470,7 +1538,7 @@
       "rarityClass": "rarity-gold",
       "name": "M4A1 Fúria Griffin (Griffin's Fury)",
       "price": 35,
-      "image": "/assets/IMG-20261220-WA0006.jpg",
+      "image": "/assets/m4a1-furia-griffin.jpg",
       "mediaMode": "contain",
       "specs": [
         "Velocidade de disparo ++",
@@ -1487,7 +1555,7 @@
       "rarityClass": "rarity-gold",
       "name": "AK Unicórnio Raivoso (Era Dourada)",
       "price": 44,
-      "image": "/assets/IMG-20261220-WA0004.jpg",
+      "image": "/assets/ak-unicornio-raivoso.jpg",
       "mediaMode": "contain",
       "specs": [
         "Dano ++ • Precisão +",
@@ -1504,7 +1572,7 @@
       "rarityClass": "rarity-red",
       "name": "Skin Katana Lua Sangrenta",
       "price": 19,
-      "image": "/assets/IMG-20261220-WA0012.jpg",
+      "image": "/assets/katana-lua-sangrenta.jpg",
       "mediaMode": "cover",
       "specs": [
         "Lame enflammée rouge cramoisi",
@@ -1521,7 +1589,7 @@
       "rarityClass": "rarity-gold",
       "name": "MegaLuck : Conjunto Completo NARUTO",
       "price": 79,
-      "image": "/assets/IMG-20261220-WA0021.jpg",
+      "image": "/assets/megaluck-naruto.jpg",
       "mediaMode": "cover",
       "specs": [
         "Tenue complète Naruto + bandeau Konoha",
@@ -1538,7 +1606,7 @@
       "rarityClass": "rarity-green",
       "name": "MegaLuck : Pack BEN 10 (Ben • Chama • Alien X)",
       "price": 89,
-      "image": "/assets/IMG-20261220-WA0023.jpg",
+      "image": "/assets/megaluck-ben10.jpg",
       "mediaMode": "contain",
       "specs": [
         "1° Ben 10 + Omnitrix vert",
@@ -1555,7 +1623,7 @@
       "rarityClass": "rarity-purple",
       "name": "Combo 3 Skins Atributadas (SCAR + M4A1)",
       "price": 49,
-      "image": "/assets/IMG-20261220-WA0001.jpg",
+      "image": "/assets/combo-3-skins-atributadas.jpg",
       "mediaMode": "cover",
       "specs": [
         "3 armes attributées garanties",
@@ -1572,7 +1640,7 @@
       "rarityClass": "rarity-gold",
       "name": "Pack Trio : Griffin + Unicórnio + Cupido",
       "price": 69,
-      "image": "/assets/IMG-20261220-WA0020.jpg",
+      "image": "/assets/pack-trio-armes-or.jpg",
       "mediaMode": "cover",
       "specs": [
         "M4A1 Griffin + AK Unicórnio + SCAR Cupido",
@@ -1590,7 +1658,7 @@
       "name": "VIP 7 Days — Weekly (ID)",
       "price": 8,
       "priceRecharge": 10,
-      "image": "/assets/IMG-20261220-WA0014.jpg",
+      "image": "/assets/recarga-misteriosa-diamonds.jpg",
       "mediaMode": "contain",
       "specs": [
         "D17 / Flouci: 8 DT",
@@ -1608,7 +1676,7 @@
       "name": "VIP 30 Days — Monthly (ID)",
       "price": 40,
       "priceRecharge": 45,
-      "image": "/assets/IMG-20261220-WA0025.jpg",
+      "image": "/assets/recarga-de-ouro.jpg",
       "mediaMode": "contain",
       "specs": [
         "D17 / Flouci: 40 DT",
@@ -1626,7 +1694,7 @@
       "name": "Booyah Pass 2026 (Premium Plus)",
       "price": 18,
       "priceRecharge": 20,
-      "image": "/assets/IMG-20261220-WA0014.jpg",
+      "image": "/assets/recarga-misteriosa-diamonds.jpg",
       "mediaMode": "contain",
       "specs": [
         "D17 / Flouci: 18 DT",
@@ -1725,5 +1793,5 @@
       "a": "Yes! Send us a direct WhatsApp message at +216 27 844 449 with the item or combo you are looking for and we will arrange the best rate."
     }
   ],
-  "updatedAt": "2026-12-22T22:28:08.016Z"
+  "updatedAt": "2026-12-23T20:18:06.725Z"
 }

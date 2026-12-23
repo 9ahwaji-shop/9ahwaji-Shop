@@ -898,14 +898,18 @@
       };
     };
 
-    const d26Cov = pickCover(d26Items, "/assets/IMG-20261220-WA0014.jpg", "contain");
-    const d19Cov = pickCover(d19Items, "/assets/IMG-20261220-WA0025.jpg", "contain");
-    const vipCov = pickCover(vipItems, "/assets/IMG-20261220-WA0022.jpg", "contain");
+    const d26Cov = pickCover(d26Items, "/assets/recarga-misteriosa-diamonds.jpg", "contain");
+    const d19FirstImg = d19Items[0] && d19Items[0].image;
+    const d19IsDefault = !d19FirstImg || d19FirstImg === "/assets/ff2019-diamonds-150.jpg";
+    const d19Cov = d19IsDefault
+      ? { image: "/assets/ff2019-diamonds-pricelist.jpg", mediaMode: "contain" }
+      : pickCover(d19Items, "/assets/ff2019-diamonds-pricelist.jpg", "contain");
+    const vipCov = pickCover(vipItems, "/assets/skin-besta-graciosa.jpg", "contain");
     const monCov = pickCover(montageItems, "/assets/montage-quality-cc.jpg", "cover");
-    const ogCov = pickCover(ogItems, "/assets/IMG-20261220-WA0018.jpg", "cover");
-    const wepCov = pickCover(weaponItems, "/assets/IMG-20261220-WA0000.jpg", "cover");
-    const megCov = pickCover(megaItems, "/assets/IMG-20261220-WA0021.jpg", "cover");
-    const codCov = pickCover(codes, "/assets/IMG-20261220-WA0020.jpg", "cover");
+    const ogCov = pickCover(ogItems, "/assets/top-criminal-azul.jpg", "cover");
+    const wepCov = pickCover(weaponItems, "/assets/ak-dragao-flamejante.jpg", "cover");
+    const megCov = pickCover(megaItems, "/assets/megaluck-naruto.jpg", "cover");
+    const codCov = pickCover(codes, "/assets/pack-trio-armes-or.jpg", "cover");
 
     return [
       {
@@ -1234,7 +1238,36 @@
     let items = activeCat.items || [];
 
     if (subWrap) {
-      if (activeCat.apps && activeCat.apps.length) {
+      if (activeCat.id === "diamonds-2019") {
+        const regular19 = items.filter((i) => !i.special);
+        const posterSrc = escapeHtml(assetUrl("/assets/ff2019-diamonds-pricelist.jpg"));
+        subWrap.classList.remove("hidden");
+        subWrap.innerHTML = `
+          <div class="ff2019-poster-banner">
+            <div class="ff2019-poster-thumb">
+              <img src="${posterSrc}" data-raw-src="/assets/ff2019-diamonds-pricelist.jpg" alt="FF 2019 Diamonds Price List" loading="lazy" />
+            </div>
+            <div class="ff2019-poster-info">
+              <div class="ff2019-poster-head">
+                <span class="cat-apps-label">FF 2019 OFFICIAL RATES</span>
+                <span class="delivery-chip">${t("badge_instant")}</span>
+              </div>
+              <div class="ff2019-rate-chips" dir="ltr">
+                ${regular19
+                  .map(
+                    (it) => `
+                  <button type="button" class="ff2019-rate-chip" data-open-modal="${escapeHtml(it.id)}">
+                    <strong>${escapeHtml((it.amount || it.name).replace(/\s*Diamonds.*/i, ""))}</strong>
+                    <span>${formatPrice(getEffectivePrice(it))}</span>
+                  </button>
+                `
+                  )
+                  .join("")}
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (activeCat.apps && activeCat.apps.length) {
         subWrap.classList.remove("hidden");
         subWrap.innerHTML = `
           <div class="cat-apps-showcase" style="width:100%;">
@@ -1318,6 +1351,11 @@
     const select = document.getElementById("quick-pack");
     const prevVal = select.value;
     const packs = visibleOnly(storeData.diamonds).filter((p) => p.era === state.quickEra);
+    const hasDualRates = packs.some((p) => p.priceRecharge && Number(p.priceRecharge) !== Number(p.price));
+    const quickPayToggle = document.getElementById("quick-pay-toggle");
+    if (quickPayToggle && quickPayToggle.parentElement) {
+      quickPayToggle.parentElement.classList.toggle("hidden", !hasDualRates);
+    }
     select.innerHTML = packs
       .map((p) => `<option value="${p.id}">${escapeHtml(p.name)} — ${formatPrice(getEffectivePrice(p))}</option>`)
       .join("");

@@ -1335,6 +1335,97 @@ html[dir="rtl"] .hero-overlay {
   margin-inline-end: 4px;
 }
 
+/* Official FF 2019 Price Poster Banner */
+.ff2019-poster-banner {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 18px;
+  align-items: center;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  border: 1px solid var(--gold-border);
+}
+
+.ff2019-poster-thumb {
+  width: 150px;
+  aspect-ratio: 1 / 1;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  background: #040508;
+  flex-shrink: 0;
+}
+
+.ff2019-poster-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ff2019-poster-info {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.ff2019-poster-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ff2019-rate-chips {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: 8px;
+}
+
+.ff2019-rate-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 11px;
+  border-radius: 9px;
+  background: #0a0c10;
+  border: 1px solid var(--border-strong);
+  color: #fff;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  transition: var(--transition);
+}
+
+.ff2019-rate-chip:hover {
+  border-color: var(--gold-light);
+  background: var(--gold-soft);
+  transform: translateY(-1px);
+}
+
+.ff2019-rate-chip strong {
+  color: #f3f4f6;
+}
+
+.ff2019-rate-chip span {
+  color: var(--gold-light);
+  font-weight: 800;
+}
+
+@media (max-width: 640px) {
+  .ff2019-poster-banner {
+    grid-template-columns: 1fr;
+  }
+  .ff2019-poster-thumb {
+    width: 100%;
+    max-width: 220px;
+    margin: 0 auto;
+  }
+}
+
 /* ==========================================================================
    Featured Drops Spotlight Carousel
    ========================================================================== */
@@ -1624,20 +1715,21 @@ html[dir="rtl"] .hero-overlay {
 }
 
 .diamond-thumb {
-  width: 78px;
-  height: 78px;
+  width: 84px;
+  height: 84px;
   border-radius: 12px;
   overflow: hidden;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   flex-shrink: 0;
-  background: #08090c;
+  background: #040508;
+  padding: 2px;
 }
 
 .diamond-thumb img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  object-position: center 18%;
+  object-fit: contain;
+  border-radius: 9px;
   transition: transform 280ms ease;
 }
 
