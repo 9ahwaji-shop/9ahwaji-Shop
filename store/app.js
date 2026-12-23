@@ -322,9 +322,10 @@
   // Live Store Data Loader (/api/store)
   // =========================================================================
   async function loadLiveStoreData() {
-    if (IS_STATIC_HOST) return;
+    if (IS_FILE_MODE) return;
     try {
-      const res = await fetch("/api/store", { cache: "no-store" });
+      const endpoint = IS_STATIC_HOST ? `./data/store-data.json?t=${Date.now()}` : "/api/store";
+      const res = await fetch(endpoint, { cache: "no-store" });
       if (!res.ok) return;
       const live = await res.json();
       if (live.config) storeData.config = { ...storeData.config, ...live.config };

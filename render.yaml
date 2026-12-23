@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: 9ahwaji-shop
+    runtime: node
+    plan: free
+    buildCommand: ""
+    startCommand: npm start
+    envVars:
+      - key: STAFF_PASSWORD
+        value: 9ahwaji2026

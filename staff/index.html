@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800&family=Chakra+Petch:wght@600;700&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./staff.css?v=7" />
+  <link rel="stylesheet" href="./staff.css?v=8" />
 </head>
 <body>
   <!-- Staff Login Gate -->
@@ -20,19 +20,23 @@
         <img src="../assets/logo.jpg" alt="9ahwaji Store Logo" />
       </div>
       <h1>9AHWAJI <span>STAFF APP</span></h1>
-      <p>Espace privé de gestion des produits, prix, promos et textes du store.</p>
+      <p id="login-subtitle">Espace privé de gestion des produits, prix, promos et textes du store.</p>
 
       <form id="login-form" class="login-form">
         <div class="field">
-          <label for="login-password">Mot de passe Staff</label>
+          <label for="login-password" id="login-label">Mot de passe Staff</label>
           <input type="password" id="login-password" placeholder="Entrez le mot de passe..." autocomplete="current-password" required />
+          <small class="hint hidden" id="gh-login-help">
+            Mode En Ligne GitHub Pages : collez un token GitHub (<strong>Contents: Read &amp; Write</strong> sur <code>9ahwaji-Shop</code>) — stocké uniquement dans votre navigateur.
+            <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer" style="color:var(--gold);text-decoration:underline;">Créer un token ici ↗</a>
+          </small>
         </div>
         <div class="login-error" id="login-error" role="alert"></div>
         <button type="submit" class="sbtn sbtn-gold sbtn-full" id="login-submit-btn">Se connecter au Staff App</button>
       </form>
 
       <div class="login-footer">
-        <a href="/" class="link-muted">← Retour au Store Public</a>
+        <a href="../" class="link-muted">← Retour au Store Public</a>
       </div>
     </div>
   </section>
@@ -71,7 +75,7 @@
       </nav>
 
       <div class="sidebar-bottom">
-        <a href="/" target="_blank" rel="noopener noreferrer" class="sbtn sbtn-outline sbtn-full">↗ Voir le Store Live</a>
+        <a href="../" target="_blank" rel="noopener noreferrer" class="sbtn sbtn-outline sbtn-full">↗ Voir le Store Live</a>
         <a href="#" id="sidebar-portfolio-link" target="_blank" rel="noopener noreferrer" class="sbtn sbtn-outline sbtn-full hidden">↗ Voir Portfolio</a>
         <button type="button" class="sbtn sbtn-ghost sbtn-full" id="logout-btn">Déconnexion</button>
       </div>
@@ -481,6 +485,6 @@
   <!-- Toast Container -->
   <div class="toast-container" id="staff-toasts" aria-live="polite"></div>
 
-  <script src="./staff.js?v=7"></script>
+  <script src="./staff.js?v=8"></script>
 </body>
 </html>

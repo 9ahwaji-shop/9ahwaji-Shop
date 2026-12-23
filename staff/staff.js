@@ -3,7 +3,11 @@
  */
 
 (() => {
-  const TOKEN_KEY = "9ahwaji_staff_token_v1";
+  const IS_GH_PAGES = /\.github\.io$/i.test(window.location.hostname);
+  const GH_OWNER = IS_GH_PAGES ? window.location.hostname.split(".")[0] : "9ahwaji-shop";
+  const GH_REPO = IS_GH_PAGES ? window.location.pathname.split("/").filter(Boolean)[0] || "9ahwaji-Shop" : "9ahwaji-Shop";
+  const TOKEN_KEY = IS_GH_PAGES ? "9ahwaji_gh_pat_v1" : "9ahwaji_staff_token_v1";
+  let ghStoreSha = "";
 
   const state = {
     token: localStorage.getItem(TOKEN_KEY) || "",
@@ -109,6 +113,12 @@
     return `/${src}`;
   }
 
+  function previewAssetUrl(src) {
+    const clean = assetUrl(src);
+    if (!IS_GH_PAGES || /^(https?:|data:)/i.test(clean)) return clean;
+    return `..${clean}`;
+  }
+
   async function copyToClipboard(text) {
     if (navigator.clipboard && navigator.clipboard.writeText) {
       try {
@@ -135,7 +145,153 @@
     return ok;
   }
 
+  function utf8ToBase64(str) {
+    const bytes = new TextEncoder().encode(str);
+    let bin = "";
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+
+  function base64ToUtf8(b64) {
+    const bin = atob(String(b64 || "").replace(/\s/g, ""));
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder("utf-8").decode(bytes);
+  }
+
+  async function ghFetch(endpoint, options = {}, tokenOverride = null) {
+    const tok = tokenOverride !== null ? tokenOverride : state.token;
+    const headers = {
+      Accept: "application/vnd.github+json",
+      ...(options.headers || {})
+    };
+    if (tok) headers["Authorization"] = `Bearer ${tok}`;
+    if (options.body && !headers["Content-Type"]) {
+      headers["Content-Type"] = "application/json";
+    }
+    const res = await fetch(`https://api.github.com${endpoint}`, { ...options, headers, cache: "no-store" });
+    const json = await res.json().catch(() => ({}));
+    return { res, json };
+  }
+
+  async function ghApi(url, options = {}) {
+    const method = (options.method || "GET").toUpperCase();
+    const body = options.body ? JSON.parse(options.body) : {};
+
+    if (url === "/api/auth/login" && method === "POST") {
+      const tok = String(body.password || "").trim();
+      if (!tok) throw new Error("Veuillez coller votre token GitHub.");
+      const { res, json } = await ghFetch(`/repos/${GH_OWNER}/${GH_REPO}`, {}, tok);
+      if (!res.ok) throw new Error("Token GitHub invalide ou accès refusé.");
+      if (!json.permissions || !json.permissions.push) {
+        throw new Error(`Ce token n'a pas l'accès d'écriture (Contents: Read & Write) sur ${GH_OWNER}/${GH_REPO}.`);
+      }
+      return { ok: true, token: tok };
+    }
+
+    if (url === "/api/auth/check") {
+      if (!state.token) return { authenticated: false };
+      const { res, json } = await ghFetch(`/repos/${GH_OWNER}/${GH_REPO}`);
+      return { authenticated: Boolean(res.ok && json.permissions && json.permissions.push) };
+    }
+
+    if (url === "/api/store" && method === "GET") {
+      const { res, json } = await ghFetch(`/repos/${GH_OWNER}/${GH_REPO}/contents/data/store-data.json?ref=main`);
+      if (!res.ok) throw new Error(json.message || "Impossible de lire data/store-data.json sur GitHub.");
+      ghStoreSha = json.sha || "";
+      let text = "";
+      if (json.content) {
+        text = base64ToUtf8(json.content);
+      } else if (json.sha) {
+        const blob = await ghFetch(`/repos/${GH_OWNER}/${GH_REPO}/git/blobs/${json.sha}`);
+        if (!blob.res.ok) throw new Error("Impossible de lire le catalogue.");
+        text = base64ToUtf8(blob.json.content);
+      }
+      return JSON.parse(text.replace(/^\uFEFF/, ""));
+    }
+
+    if (url === "/api/store" && (method === "PUT" || method === "POST")) {
+      const updated = { ...body, updatedAt: new Date().toISOString() };
+      const contentB64 = utf8ToBase64(JSON.stringify(updated, null, 2) + "\n");
+      const putOnce = async (sha) =>
+        ghFetch(`/repos/${GH_OWNER}/${GH_REPO}/contents/data/store-data.json`, {
+          method: "PUT",
+          body: JSON.stringify({
+            message: "Update store catalog from Online Staff App",
+            content: contentB64,
+            sha,
+            branch: "main"
+          })
+        });
+      let result = await putOnce(ghStoreSha);
+      if (result.res.status === 409 || result.res.status === 422) {
+        const latest = await ghFetch(`/repos/${GH_OWNER}/${GH_REPO}/contents/data/store-data.json?ref=main`);
+        if (latest.res.ok && latest.json.sha) {
+          ghStoreSha = latest.json.sha;
+          result = await putOnce(ghStoreSha);
+        }
+      }
+      if (!result.res.ok) {
+        throw new Error(result.json.message || `Erreur publication GitHub (${result.res.status})`);
+      }
+      if (result.json.content && result.json.content.sha) ghStoreSha = result.json.content.sha;
+      return { ok: true, updatedAt: updated.updatedAt };
+    }
+
+    if (url === "/api/assets" && method === "GET") {
+      const { res, json } = await ghFetch(`/repos/${GH_OWNER}/${GH_REPO}/contents/assets?ref=main`);
+      if (!res.ok || !Array.isArray(json)) return { assets: [] };
+      const imgs = json
+        .filter((f) => f.type === "file" && /\.(jpe?g|png|webp|gif)$/i.test(f.name))
+        .map((f) => `/assets/${f.name}`)
+        .sort();
+      return { assets: imgs };
+    }
+
+    if (url === "/api/upload" && method === "POST") {
+      const dataUrl = String(body.dataUrl || "");
+      const match = dataUrl.match(/^data:image\/(jpeg|jpg|png|webp|gif);base64,(.+)$/i);
+      if (!match) throw new Error("Format d'image invalide (JPG, PNG, WEBP, GIF uniquement)");
+      const extMap = { jpeg: ".jpg", jpg: ".jpg", png: ".png", webp: ".webp", gif: ".gif" };
+      const ext = extMap[match[1].toLowerCase()] || ".jpg";
+      const baseRaw =
+        String(body.filename || "product")
+          .replace(/\.[^.]+$/, "")
+          .replace(/[^a-zA-Z0-9_-]+/g, "-")
+          .replace(/^-+|-+$/g, "")
+          .slice(0, 40) || "product";
+      const safeName = `${baseRaw}-${Date.now()}${ext}`;
+      const { res, json } = await ghFetch(`/repos/${GH_OWNER}/${GH_REPO}/contents/assets/${safeName}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          message: `Upload product image ${safeName}`,
+          content: match[2],
+          branch: "main"
+        })
+      });
+      if (!res.ok) throw new Error(json.message || "Erreur upload image sur GitHub.");
+      return { ok: true, url: `/assets/${safeName}`, previewUrl: dataUrl };
+    }
+
+    if (url === "/api/auth/password") {
+      throw new Error("En mode GitHub Pages, gérez votre token depuis GitHub Settings -> Developer settings.");
+    }
+
+    if (url === "/api/store/reset") {
+      throw new Error("Réinitialisation disponible uniquement en mode serveur Node.js.");
+    }
+
+    if (url.startsWith("/api/staff/")) {
+      return { orders: [], users: [], reviews: [], ok: true };
+    }
+
+    return { ok: true };
+  }
+
   async function api(url, options = {}) {
+    if (IS_GH_PAGES) {
+      return ghApi(url, options);
+    }
     const headers = { ...(options.headers || {}) };
     if (state.token) headers["Authorization"] = `Bearer ${state.token}`;
     if (options.body && !headers["Content-Type"]) {
@@ -162,7 +318,7 @@
       state.data.updatedAt = res.updatedAt;
       updateSyncTimestamp();
     }
-    toast(successMsg);
+    toast(IS_GH_PAGES ? `${successMsg} (GitHub Pages: ~30s)` : successMsg);
   }
 
   function updateSyncTimestamp() {
@@ -180,14 +336,25 @@
   // Auth Flow
   // =========================================================================
   async function checkAuthAndBoot() {
+    if (IS_GH_PAGES) {
+      const lbl = document.getElementById("login-label");
+      const inp = document.getElementById("login-password");
+      const help = document.getElementById("gh-login-help");
+      const btn = document.getElementById("login-submit-btn");
+      const sub = document.getElementById("login-subtitle");
+      if (lbl) lbl.textContent = `Token GitHub (${GH_OWNER}/${GH_REPO})`;
+      if (inp) inp.placeholder = "ghp_... ou github_pat_...";
+      if (help) help.classList.remove("hidden");
+      if (btn) btn.textContent = "Se connecter (Mode En Ligne GitHub)";
+      if (sub) sub.textContent = "Gestion en direct 24/7 des produits, prix, images et textes publiés sur GitHub Pages.";
+    }
     if (window.location.protocol === "file:") {
       showLogin();
       const errEl = document.getElementById("login-error");
       if (errEl) {
         errEl.textContent = "Lancez scripts/start-localhost.bat puis ouvrez http://localhost:3000/staff";
       }
-      document.querySelectorAll('a[href="/"]').forEach((a) => a.setAttribute("href", "../store/index.html"));
-      document.querySelectorAll('a[href="/portfolio"]').forEach((a) => a.setAttribute("href", "../portfolio/index.html"));
+      document.querySelectorAll('a[href="../"]').forEach((a) => a.setAttribute("href", "../index.html"));
       return;
     }
     if (state.token) {
@@ -210,7 +377,7 @@
   }
 
   function logout() {
-    if (state.token) {
+    if (state.token && !IS_GH_PAGES) {
       fetch("/api/auth/logout", {
         method: "POST",
         headers: { Authorization: `Bearer ${state.token}` }
@@ -450,7 +617,7 @@
         return `
         <div class="prod-row ${item.hidden ? "is-hidden" : ""}" data-bucket="${bucket}" data-id="${escapeHtml(item.id)}">
           <div class="prod-thumb">
-            <img src="${escapeHtml(assetUrl(item.image))}" alt="${escapeHtml(item.name)}" loading="lazy" />
+            <img src="${escapeHtml(previewAssetUrl(item.image))}" alt="${escapeHtml(item.name)}" loading="lazy" />
           </div>
 
           <div class="prod-info">
@@ -623,7 +790,7 @@
       .map(
         (url) => `
       <button type="button" class="gallery-item ${assetUrl(url) === assetUrl(selectedUrl) ? "selected" : ""}" data-pick-asset="${escapeHtml(assetUrl(url))}" title="${escapeHtml(assetUrl(url))}">
-        <img src="${escapeHtml(assetUrl(url))}" alt="" loading="lazy" />
+        <img src="${escapeHtml(previewAssetUrl(url))}" alt="" loading="lazy" />
       </button>
     `
       )
@@ -670,7 +837,7 @@
 
     const imgUrl = assetUrl(isEdit ? item.image : state.assets[0] || "/assets/logo.jpg");
     document.getElementById("p-image").value = imgUrl;
-    document.getElementById("p-img-preview").src = imgUrl;
+    document.getElementById("p-img-preview").src = previewAssetUrl(imgUrl);
     renderAssetGallery(imgUrl);
     document.getElementById("asset-gallery").classList.add("hidden");
 
@@ -867,7 +1034,7 @@
     // Topbar actions
     document.getElementById("quick-add-product-btn").addEventListener("click", () => openProductModal());
     document.getElementById("copy-store-url-btn").addEventListener("click", async () => {
-      const storeUrl = `${window.location.origin}/`;
+      const storeUrl = new URL("../", window.location.href).href;
       const ok = await copyToClipboard(storeUrl);
       toast(ok ? `Lien copié : ${storeUrl}` : storeUrl);
     });
@@ -986,7 +1153,7 @@
     document.getElementById("prod-form").addEventListener("submit", handleSaveProduct);
 
     document.getElementById("p-image").addEventListener("input", (e) => {
-      document.getElementById("p-img-preview").src = assetUrl(e.target.value.trim() || "/assets/logo.jpg");
+      document.getElementById("p-img-preview").src = previewAssetUrl(e.target.value.trim() || "/assets/logo.jpg");
     });
 
     document.getElementById("toggle-gallery-btn").addEventListener("click", () => {
@@ -998,7 +1165,7 @@
       if (!item) return;
       const url = item.dataset.pickAsset;
       document.getElementById("p-image").value = url;
-      document.getElementById("p-img-preview").src = url;
+      document.getElementById("p-img-preview").src = previewAssetUrl(url);
       renderAssetGallery(url);
     });
 
@@ -1017,7 +1184,7 @@
           if (res.url) {
             state.assets.unshift(res.url);
             document.getElementById("p-image").value = res.url;
-            document.getElementById("p-img-preview").src = res.url;
+            document.getElementById("p-img-preview").src = res.previewUrl || previewAssetUrl(res.url);
             renderAssetGallery(res.url);
             toast("Image uploadée ✓");
           }
