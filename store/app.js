@@ -339,11 +339,7 @@
   function renderSmartMedia(image, alt, mediaMode = "cover") {
     const src = escapeHtml(assetUrl(image));
     const rawAttr = escapeHtml(String(image || ""));
-    const isContain = mediaMode === "contain";
-    return `
-      ${isContain ? `<img src="${src}" data-raw-src="${rawAttr}" alt="" class="media-blur-bg" aria-hidden="true" loading="lazy" />` : ""}
-      <img src="${src}" data-raw-src="${rawAttr}" alt="${escapeHtml(alt)}" class="media-main" loading="lazy" />
-    `;
+    return `<img src="${src}" data-raw-src="${rawAttr}" alt="${escapeHtml(alt)}" class="media-main" loading="lazy" decoding="async" />`;
   }
 
   // =========================================================================
@@ -787,8 +783,7 @@
 
     stage.innerHTML = `
       <div class="spotlight-visual ${isContain ? "media-contain" : ""}" data-open-modal="${slide.productId}">
-        ${isContain ? `<img src="${img}" data-raw-src="${rawAttr}" alt="" class="media-blur-bg" aria-hidden="true" />` : ""}
-        <img src="${img}" data-raw-src="${rawAttr}" alt="${escapeHtml(title)}" class="media-main" />
+        <img src="${img}" data-raw-src="${rawAttr}" alt="${escapeHtml(title)}" class="media-main" decoding="async" />
         <span class="rarity-pill ${slide.badgeClass || product.rarityClass || "rarity-gold"}">${escapeHtml(slide.badge || product.rarity || "HOT")}</span>
       </div>
       <div class="spotlight-info">
@@ -818,7 +813,7 @@
         const sImg = escapeHtml(assetUrl(sRawImg));
         return `
       <button type="button" class="spotlight-thumb ${idx === state.carouselIndex ? "active" : ""}" data-slide-idx="${idx}" aria-label="${escapeHtml(sTitle)}">
-        <img src="${sImg}" data-raw-src="${escapeHtml(String(sRawImg))}" alt="${escapeHtml(sTitle)}" loading="lazy" />
+        <img src="${sImg}" data-raw-src="${escapeHtml(String(sRawImg))}" alt="${escapeHtml(sTitle)}" loading="lazy" decoding="async" />
         <span>${escapeHtml(sTitle)}</span>
       </button>
     `;
@@ -1061,7 +1056,7 @@
 
         <div class="diamond-card-hero">
           <div class="diamond-thumb" data-open-modal="${item.id}" style="cursor:pointer;">
-            <img src="${escapeHtml(assetUrl(item.image))}" data-raw-src="${escapeHtml(String(item.image || ""))}" alt="${escapeHtml(item.name)}" loading="lazy" />
+            <img src="${escapeHtml(assetUrl(item.image))}" data-raw-src="${escapeHtml(String(item.image || ""))}" alt="${escapeHtml(item.name)}" loading="lazy" decoding="async" />
           </div>
           <div class="diamond-meta">
             <h3>${escapeHtml(item.name)}</h3>

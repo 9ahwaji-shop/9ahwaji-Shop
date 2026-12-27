@@ -9,15 +9,17 @@
   <meta property="og:title" content="9ahwaji Store — FF 2019 &amp; FF 2026 Diamonds | Skins, Weapons &amp; Montage" />
   <meta property="og:description" content="UID-only Diamonds (D17/Flouci &amp; Ooredoo/Orange), VIP 7d/30d, OG Skins, Attributed Weapons &amp; Montage. 1-5 min delivery via WhatsApp +216 27 844 449." />
   <meta property="og:image" content="./assets/logo.jpg" />
-  <meta name="theme-color" content="#08090C" />
+  <meta name="theme-color" content="#07080B" />
   <link rel="icon" type="image/jpeg" href="./assets/logo.jpg" />
   <link rel="apple-touch-icon" href="./assets/logo.jpg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800&family=Chakra+Petch:wght@600;700&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./store/styles.css?v=15" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700&family=Chakra+Petch:wght@600;700&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./shared/design-system.css?v=16" />
+  <link rel="stylesheet" href="./store/styles.css?v=16" />
 </head>
 <body>
+  <a href="#top" class="skip-link">Skip to main content</a>
   <!-- Top Announcement Bar -->
   <div class="announcement-bar">
     <div class="container announcement-inner">
@@ -32,7 +34,7 @@
     <div class="container nav-inner">
       <a href="#top" class="brand" aria-label="9ahwaji Store Home">
         <div class="brand-mark">
-          <img src="./assets/logo.jpg" alt="9ahwaji Store Logo" class="brand-logo-img" />
+          <img src="./assets/logo.jpg" alt="9ahwaji Store Logo" class="brand-logo-img" width="38" height="38" decoding="async" />
         </div>
         <div class="brand-text">
           <span class="brand-name" data-brand-name>9AHWAJI <span>STORE</span></span>
@@ -107,7 +109,7 @@
     <!-- Hero Section -->
     <section class="hero">
       <div class="hero-bg" aria-hidden="true">
-        <img src="./assets/skins-lua-sangrenta.jpg" alt="" class="hero-bg-img" />
+        <img src="./assets/skins-lua-sangrenta.jpg" alt="" class="hero-bg-img" fetchpriority="high" decoding="async" />
         <div class="hero-overlay"></div>
         <div class="hero-grid-lines"></div>
       </div>
@@ -120,7 +122,7 @@
           </div>
 
           <div class="hero-brand-row">
-            <img src="./assets/logo.jpg" alt="9ahwaji Store Emblem" class="hero-logo-crest" />
+            <img src="./assets/logo.jpg" alt="9ahwaji Store Emblem" class="hero-logo-crest" width="62" height="62" fetchpriority="high" decoding="async" />
             <h1 class="hero-title" dir="ltr">
               <span class="title-white" data-i18n="hero_title_1">9AHWAJI</span>
               <span class="title-gold" data-i18n="hero_title_2">STORE</span>
@@ -295,8 +297,12 @@
             <p class="section-desc" data-i18n="sec_featured_desc">Rare OG character bundles, attributed weapons, and Naruto / Ben 10 MegaLuck specials ready for instant WhatsApp delivery.</p>
           </div>
           <div class="carousel-nav-btns">
-            <button type="button" class="carousel-arrow" id="carousel-prev" aria-label="Previous drop">&#8592;</button>
-            <button type="button" class="carousel-arrow" id="carousel-next" aria-label="Next drop">&#8594;</button>
+            <button type="button" class="carousel-arrow" id="carousel-prev" aria-label="Previous drop">
+              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+            </button>
+            <button type="button" class="carousel-arrow" id="carousel-next" aria-label="Next drop">
+              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+            </button>
           </div>
         </div>
 
@@ -465,7 +471,7 @@
       <div class="footer-brand">
         <div class="brand">
           <div class="brand-mark brand-mark-sm">
-            <img src="./assets/logo.jpg" alt="9ahwaji Store Logo" class="brand-logo-img" />
+            <img src="./assets/logo.jpg" alt="9ahwaji Store Logo" class="brand-logo-img" width="34" height="34" loading="lazy" decoding="async" />
           </div>
           <div class="brand-text">
             <span class="brand-name" data-brand-name>9AHWAJI <span>STORE</span></span>
@@ -522,7 +528,7 @@
       </div>
       <div class="cart-header-actions">
         <button type="button" class="btn-text-danger" id="cart-clear-btn" data-i18n="cart_clear">Clear Cart</button>
-        <button type="button" class="icon-close-btn" id="cart-close-btn" aria-label="Close Cart">&times;</button>
+        <button type="button" class="icon-close-btn" id="cart-close-btn" aria-label="Close Cart"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
       </div>
     </div>
 
@@ -589,11 +595,11 @@
   <!-- Product Quick-View Modal -->
   <div class="modal-backdrop" id="product-modal-backdrop" aria-hidden="true">
     <div class="product-modal" id="product-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-      <button type="button" class="icon-close-btn modal-close" id="modal-close-btn" aria-label="Close">&times;</button>
+      <button type="button" class="icon-close-btn modal-close" id="modal-close-btn" aria-label="Close"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
       <div class="modal-grid">
         <div class="modal-media" id="modal-media">
-          <img id="modal-img-blur" src="./assets/logo.jpg" alt="" class="media-blur-bg" aria-hidden="true" />
-          <img id="modal-img" src="./assets/logo.jpg" alt="Product preview" class="modal-main-img" />
+          <img id="modal-img-blur" src="./assets/logo.jpg" alt="" class="media-blur-bg" aria-hidden="true" decoding="async" />
+          <img id="modal-img" src="./assets/logo.jpg" alt="Product preview" class="modal-main-img" decoding="async" />
           <span class="modal-era-badge" id="modal-era">FF 2026</span>
         </div>
         <div class="modal-info">
@@ -621,12 +627,12 @@
   <!-- Customer Login / Account Modal -->
   <div class="modal-backdrop" id="auth-modal-backdrop" aria-hidden="true">
     <div class="auth-modal" id="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-modal-heading">
-      <button type="button" class="icon-close-btn modal-close" id="auth-modal-close" aria-label="Close">&times;</button>
+      <button type="button" class="icon-close-btn modal-close" id="auth-modal-close" aria-label="Close"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
 
       <!-- Guest View: Login & Register Tabs -->
       <div id="auth-guest-view">
         <div class="auth-head">
-          <div class="auth-logo"><img src="./assets/logo.jpg" alt="9ahwaji Store" /></div>
+          <div class="auth-logo"><img src="./assets/logo.jpg" alt="9ahwaji Store" width="54" height="54" loading="lazy" decoding="async" /></div>
           <h3 id="auth-modal-heading">9AHWAJI <span>ACCOUNT</span></h3>
         </div>
 
@@ -718,7 +724,9 @@
   </div>
 
   <!-- Back to Top Button -->
-  <button type="button" class="back-to-top" id="back-to-top" aria-label="Back to top">&#8593;</button>
+  <button type="button" class="back-to-top" id="back-to-top" aria-label="Back to top">
+    <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+  </button>
 
   <!-- Floating WhatsApp Quick Button -->
   <a href="https://wa.me/21627844449?text=Hello%209ahwaji%20Store!%20I%20have%20a%20question%20about%20Diamonds%20/%20Skins%20/%20Weapons%20/%20Montage." data-wa-link data-wa-text="Hello 9ahwaji Store! I have a question about Diamonds / Skins / Weapons / Montage." target="_blank" rel="noopener noreferrer" class="floating-wa" aria-label="Chat on WhatsApp">
@@ -730,7 +738,7 @@
   <!-- Toast Container -->
   <div class="toast-container" id="toast-container" aria-live="polite"></div>
 
-  <script src="./data/data.js?v=15"></script>
-  <script src="./store/app.js?v=15"></script>
+  <script src="./data/data.js?v=16"></script>
+  <script src="./store/app.js?v=16"></script>
 </body>
 </html>

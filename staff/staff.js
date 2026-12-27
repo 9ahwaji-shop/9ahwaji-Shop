@@ -1040,7 +1040,7 @@
         return `
         <div class="prod-row ${item.hidden ? "is-hidden" : ""}" data-bucket="${bucket}" data-id="${escapeHtml(item.id)}">
           <div class="prod-thumb">
-            <img src="${escapeHtml(previewAssetUrl(item.image))}" data-raw-src="${escapeHtml(assetUrl(item.image))}" alt="${escapeHtml(item.name)}" loading="lazy" />
+            <img src="${escapeHtml(previewAssetUrl(item.image))}" data-raw-src="${escapeHtml(assetUrl(item.image))}" alt="${escapeHtml(item.name)}" loading="lazy" decoding="async" />
           </div>
 
           <div class="prod-info">
@@ -1247,7 +1247,7 @@
       .map(
         (url) => `
       <button type="button" class="gallery-item ${normalizedSelected && assetUrl(url) === normalizedSelected ? "selected" : ""}" data-pick-asset="${escapeHtml(assetUrl(url))}" title="${escapeHtml(formatAssetLabel(url))}">
-        <img src="${escapeHtml(previewAssetUrl(url))}" data-raw-src="${escapeHtml(assetUrl(url))}" alt="${escapeHtml(formatAssetLabel(url))}" loading="lazy" />
+        <img src="${escapeHtml(previewAssetUrl(url))}" data-raw-src="${escapeHtml(assetUrl(url))}" alt="${escapeHtml(formatAssetLabel(url))}" loading="lazy" decoding="async" />
         <span>${escapeHtml(formatAssetLabel(url))}</span>
       </button>
     `
