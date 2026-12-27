@@ -4,6 +4,7 @@
 
 (() => {
   const IS_GH_PAGES = /\.github\.io$/i.test(window.location.hostname);
+  const IS_CLOUD_LIVE = IS_GH_PAGES && Boolean(window.FirebaseLive);
   const GH_OWNER = IS_GH_PAGES ? window.location.hostname.split(".")[0] : "9ahwaji-shop";
   const GH_REPO = IS_GH_PAGES ? window.location.pathname.split("/").filter(Boolean)[0] || "9ahwaji-Shop" : "9ahwaji-Shop";
   const TOKEN_KEY = "9ahwaji_staff_token_v1";
@@ -14,8 +15,11 @@
   const STATIC_USERS_KEY = "9ahwaji_static_users_v1";
   const STATIC_ORDERS_KEY = "9ahwaji_static_orders_v1";
   const DEFAULT_PW_SHA256 = "e8e7512be61c18d74ef25e7534f30a79e94c532d64694c2111734a27004cc73b";
+  const CLOUD_IMG_PLACEHOLDER =
+    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Crect fill='%2311131A' width='64' height='64'/%3E%3C/svg%3E";
   let ghStoreSha = "";
   const uploadedPreviewMap = new Map();
+  const cloudAssetLabels = new Map();
   let activeUploadPromise = null;
   let modalSessionId = 0;
   let saveQueue = Promise.resolve();
@@ -169,9 +173,22 @@
     return String(str || "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
   }
 
+  function isCloudImg(src) {
+    return Boolean(window.FirebaseLive && window.FirebaseLive.isFsImageRef(src));
+  }
+
+  function fsImgAttr(src) {
+    return isCloudImg(src) ? ` data-fs-img="${escapeHtml(String(src))}"` : "";
+  }
+
+  function hydrateCloudImages(root = document) {
+    if (window.FirebaseLive) window.FirebaseLive.hydrateImages(root);
+  }
+
   function assetUrl(src) {
     const val = String(src || "").trim();
     if (!val) return "/assets/logo.jpg";
+    if (isCloudImg(val)) return val;
     if (/^(https?:|data:)/i.test(val)) return val;
     if (val.startsWith("../")) return val.slice(2);
     if (val.startsWith("./")) return val.slice(1);
@@ -183,7 +200,7 @@
   function toRawGitHubAssetUrl(src) {
     if (!IS_GH_PAGES) return "";
     const val = String(src || "").trim();
-    if (!val || /^(https?:|data:)/i.test(val)) return "";
+    if (!val || isCloudImg(val) || /^(https?:|data:)/i.test(val)) return "";
     const clean = assetUrl(val);
     if (!clean.startsWith("/assets/")) return "";
     return `https://raw.githubusercontent.com/${GH_OWNER}/${GH_REPO}/main${clean}`;
@@ -191,6 +208,9 @@
 
   function previewAssetUrl(src) {
     const clean = assetUrl(src);
+    if (isCloudImg(clean)) {
+      return window.FirebaseLive.getCachedImage(clean) || uploadedPreviewMap.get(clean) || CLOUD_IMG_PLACEHOLDER;
+    }
     if (uploadedPreviewMap.has(clean)) return uploadedPreviewMap.get(clean);
     if (!IS_GH_PAGES || /^(https?:|data:)/i.test(clean)) return clean;
     return `..${clean}`;
@@ -201,6 +221,19 @@
     const clean = assetUrl(src);
     delete imgEl.dataset.ghFallbackTried;
     imgEl.dataset.rawSrc = clean;
+    if (isCloudImg(clean)) {
+      const cached = window.FirebaseLive.getCachedImage(clean) || uploadedPreviewMap.get(clean);
+      if (cached) {
+        imgEl.removeAttribute("data-fs-img");
+        imgEl.src = cached;
+      } else {
+        imgEl.setAttribute("data-fs-img", clean);
+        imgEl.src = CLOUD_IMG_PLACEHOLDER;
+        hydrateCloudImages(imgEl.parentElement || document);
+      }
+      return;
+    }
+    imgEl.removeAttribute("data-fs-img");
     imgEl.src = previewAssetUrl(clean);
   }
 
@@ -213,6 +246,7 @@
       inp.dataset.dataUrl = raw;
       inp.value = displayLabel || "[Image uploadée ✓]";
       delete preview.dataset.ghFallbackTried;
+      preview.removeAttribute("data-fs-img");
       preview.dataset.rawSrc = "";
       preview.src = raw;
     } else {
@@ -264,9 +298,12 @@
       return canvas.toDataURL("image/jpeg", q);
     };
 
-    let out = renderJpeg(maxDim, quality);
-    if (out.length > 220000) {
-      out = renderJpeg(720, 0.72);
+    let out = renderJpeg(Math.min(maxDim, 820), quality);
+    if (out.length > 260000) {
+      out = renderJpeg(640, 0.72);
+    }
+    if (out.length > 310000) {
+      out = renderJpeg(520, 0.62);
     }
     return out;
   }
@@ -356,6 +393,10 @@
     const expectedHash = localStorage.getItem(GH_PW_HASH_KEY) || DEFAULT_PW_SHA256;
 
     if (url === "/api/auth/login" && method === "POST") {
+      if (IS_CLOUD_LIVE) {
+        await window.FirebaseLive.signInStaff(body.password);
+        return { ok: true, token: "fb_staff_session" };
+      }
       const pw = String(body.password || "").trim();
       const candidateHash = await sha256Hex(pw);
       if (candidateHash !== expectedHash) {
@@ -365,10 +406,18 @@
     }
 
     if (url === "/api/auth/check") {
+      if (IS_CLOUD_LIVE) {
+        const authenticated = await window.FirebaseLive.checkStaffAuth();
+        return { authenticated };
+      }
       return { authenticated: state.token === `gh_staff_${expectedHash.slice(0, 24)}` };
     }
 
     if (url === "/api/auth/password" && method === "POST") {
+      if (IS_CLOUD_LIVE) {
+        await window.FirebaseLive.changeStaffPassword(body.currentPassword, body.newPassword);
+        return { ok: true, token: "fb_staff_session" };
+      }
       const oldHash = await sha256Hex(String(body.currentPassword || "").trim());
       if (oldHash !== expectedHash) throw new Error("Mot de passe actuel incorrect");
       const nextPw = String(body.newPassword || "").trim();
@@ -379,6 +428,22 @@
     }
 
     if (url === "/api/store" && method === "GET") {
+      if (IS_CLOUD_LIVE) {
+        try {
+          const cloudCatalog = await window.FirebaseLive.getCatalog();
+          if (cloudCatalog && typeof cloudCatalog === "object") {
+            try {
+              localStorage.setItem(GH_STORE_OVERRIDE_KEY, JSON.stringify(cloudCatalog));
+            } catch {
+              // Ignore localStorage quota
+            }
+            return cloudCatalog;
+          }
+        } catch {
+          // Fall through to static JSON fallback if offline
+        }
+      }
+
       const pat = getGhPat();
       let remoteStore = null;
 
@@ -433,6 +498,18 @@
     if (url === "/api/store" && (method === "PUT" || method === "POST")) {
       const updated = { ...body, updatedAt: new Date().toISOString() };
       const pat = getGhPat();
+
+      if (IS_CLOUD_LIVE) {
+        const saved = await window.FirebaseLive.saveCatalog(updated);
+        try {
+          localStorage.setItem(GH_STORE_OVERRIDE_KEY, JSON.stringify(saved));
+        } catch {
+          // Ignore localStorage quota
+        }
+        broadcastSync("store_updated", saved);
+        return { ok: true, updatedAt: saved.updatedAt, pushedCloud: true };
+      }
+
       try {
         localStorage.setItem(GH_STORE_OVERRIDE_KEY, JSON.stringify(updated));
       } catch {
@@ -546,30 +623,55 @@
         if (c && typeof c === "object") fresh = pickNewerStore(fresh, c);
       });
       if (!fresh) throw new Error("Impossible de recharger le catalogue live.");
+      if (IS_CLOUD_LIVE) {
+        fresh = await window.FirebaseLive.saveCatalog(fresh);
+      }
       broadcastSync("store_reset", fresh);
       return { ok: true, data: fresh };
     }
 
     if (url === "/api/assets" && method === "GET") {
+      const cloudRefs = [];
+      if (IS_CLOUD_LIVE) {
+        try {
+          const cloudList = await window.FirebaseLive.listCloudImages();
+          cloudList.forEach((c) => {
+            cloudRefs.push(c.ref);
+            cloudAssetLabels.set(c.ref, c.filename || "Photo Cloud");
+          });
+        } catch {
+          // Ignore cloud gallery listing errors
+        }
+      }
+      let staticImgs = [];
       try {
         const { res, json } = await ghFetch(`/repos/${GH_OWNER}/${GH_REPO}/contents/assets?ref=main`);
         if (res.ok && Array.isArray(json)) {
-          const imgs = json
+          staticImgs = json
             .filter((f) => f.type === "file" && /\.(jpe?g|png|webp|gif)$/i.test(f.name))
             .map((f) => `/assets/${f.name}`)
             .sort();
-          if (imgs.length) return { assets: imgs };
         }
       } catch {
-        // Fallback to assets referenced in store-data.json
+        // Fallback below
       }
-      return { assets: collectAssetsFromStore(state.data) };
+      if (!staticImgs.length) staticImgs = collectAssetsFromStore(state.data).filter((u) => !isCloudImg(u));
+      const merged = Array.from(new Set([...cloudRefs, ...staticImgs]));
+      return { assets: merged };
     }
 
     if (url === "/api/upload" && method === "POST") {
       const dataUrl = String(body.dataUrl || "");
       const match = dataUrl.match(/^data:image\/(jpeg|jpg|png|webp|gif);base64,(.+)$/i);
       if (!match) throw new Error("Format d'image invalide (JPG, PNG, WEBP, GIF uniquement)");
+
+      if (IS_CLOUD_LIVE) {
+        const uploaded = await window.FirebaseLive.uploadImage(body.filename || "product.jpg", dataUrl);
+        uploadedPreviewMap.set(uploaded.url, dataUrl);
+        cloudAssetLabels.set(uploaded.url, body.filename || "Photo Cloud");
+        return uploaded;
+      }
+
       const pat = getGhPat();
       if (!pat) {
         return { ok: true, url: dataUrl, previewUrl: dataUrl, isDataUrl: true };
@@ -598,6 +700,14 @@
     }
 
     if (url === "/api/staff/reviews" && method === "GET") {
+      if (IS_CLOUD_LIVE) {
+        try {
+          const reviews = await window.FirebaseLive.listReviews();
+          return { reviews };
+        } catch {
+          // Fallback to localStorage
+        }
+      }
       try {
         const list = JSON.parse(localStorage.getItem(STATIC_REVIEWS_KEY) || "[]");
         return { reviews: Array.isArray(list) ? list : [] };
@@ -607,6 +717,11 @@
     }
 
     if (url === "/api/staff/reviews" && method === "DELETE") {
+      if (IS_CLOUD_LIVE && body.id) {
+        await window.FirebaseLive.deleteReview(body.id);
+        broadcastSync("reviews_updated");
+        return { ok: true };
+      }
       try {
         const list = JSON.parse(localStorage.getItem(STATIC_REVIEWS_KEY) || "[]");
         const next = (Array.isArray(list) ? list : []).filter((r) => r.id !== body.id);
@@ -628,6 +743,14 @@
     }
 
     if (url === "/api/staff/orders" && method === "GET") {
+      if (IS_CLOUD_LIVE) {
+        try {
+          const orders = await window.FirebaseLive.listOrders();
+          return { orders };
+        } catch {
+          // Fallback to localStorage
+        }
+      }
       try {
         const map = new Map();
         const direct = JSON.parse(localStorage.getItem(STATIC_ORDERS_KEY) || "[]");
@@ -653,7 +776,13 @@
 
     if (url === "/api/staff/orders" && method === "PUT") {
       const orderId = String(body.orderId || "").trim();
+      const docId = String(body.docId || "").trim();
       const status = String(body.status || "En attente");
+      if (IS_CLOUD_LIVE && docId) {
+        await window.FirebaseLive.updateOrderStatus(docId, status);
+        broadcastSync("orders_updated");
+        return { ok: true };
+      }
       try {
         const direct = JSON.parse(localStorage.getItem(STATIC_ORDERS_KEY) || "[]");
         if (Array.isArray(direct)) {
@@ -680,6 +809,12 @@
 
     if (url === "/api/staff/orders" && method === "DELETE") {
       const orderId = String(body.orderId || "").trim();
+      const docId = String(body.docId || "").trim();
+      if (IS_CLOUD_LIVE && docId) {
+        await window.FirebaseLive.deleteOrder(docId);
+        broadcastSync("orders_updated");
+        return { ok: true };
+      }
       try {
         const direct = JSON.parse(localStorage.getItem(STATIC_ORDERS_KEY) || "[]");
         if (Array.isArray(direct)) {
@@ -736,10 +871,10 @@
       if (!IS_GH_PAGES) {
         broadcastSync("store_updated", state.data);
       }
-      if (res.pushedGitHub) {
-        toast(`${successMsg} (Publié partout : Store & Portfolio ✓)`);
+      if (res.pushedCloud || res.pushedGitHub) {
+        toast(`${successMsg} (En direct pour TOUS les clients ✓)`);
       } else if (res.localOnly) {
-        toast(`${successMsg} (Local — connectez GitHub dans Paramètres pour publier à tous)`);
+        toast(`${successMsg} (Local uniquement)`);
       } else {
         toast(successMsg);
       }
@@ -792,7 +927,9 @@
   }
 
   function logout() {
-    if (state.token && !IS_GH_PAGES) {
+    if (IS_CLOUD_LIVE) {
+      window.FirebaseLive.signOutStaff();
+    } else if (state.token && !IS_GH_PAGES) {
       fetch("/api/auth/logout", {
         method: "POST",
         headers: { Authorization: `Bearer ${state.token}` }
@@ -936,7 +1073,7 @@
         const stClass = st === "Livrée" ? "st-done" : st === "Annulée" ? "st-cancel" : "st-pending";
         const dateStr = o.createdAt ? new Date(o.createdAt).toLocaleString([], { dateStyle: "short", timeStyle: "short" }) : "";
         return `
-        <article class="order-card" data-order-id="${escapeHtml(o.orderId)}">
+        <article class="order-card" data-order-id="${escapeHtml(o.orderId)}" data-order-doc-id="${escapeHtml(o._docId || "")}">
           <div class="order-card-top">
             <div class="order-id-group">
               <strong>${escapeHtml(o.orderId)}</strong>
@@ -960,9 +1097,9 @@
           <div class="order-card-actions">
             <div class="row-actions">
               <button type="button" class="icon-btn" data-copy-uid="${escapeHtml(o.uid || "")}">Copier UID</button>
-              <button type="button" class="icon-btn danger" data-del-order="${escapeHtml(o.orderId)}">Supprimer</button>
+              <button type="button" class="icon-btn danger" data-del-order="${escapeHtml(o.orderId)}" data-order-doc-id="${escapeHtml(o._docId || "")}">Supprimer</button>
             </div>
-            <select class="order-status-select ${stClass}" data-order-status="${escapeHtml(o.orderId)}" aria-label="Statut commande">
+            <select class="order-status-select ${stClass}" data-order-status="${escapeHtml(o.orderId)}" data-order-doc-id="${escapeHtml(o._docId || "")}" aria-label="Statut commande">
               <option value="En attente" ${st === "En attente" ? "selected" : ""}>En attente</option>
               <option value="Livrée" ${st === "Livrée" ? "selected" : ""}>Livrée</option>
               <option value="Annulée" ${st === "Annulée" ? "selected" : ""}>Annulée</option>
@@ -1040,7 +1177,7 @@
         return `
         <div class="prod-row ${item.hidden ? "is-hidden" : ""}" data-bucket="${bucket}" data-id="${escapeHtml(item.id)}">
           <div class="prod-thumb">
-            <img src="${escapeHtml(previewAssetUrl(item.image))}" data-raw-src="${escapeHtml(assetUrl(item.image))}" alt="${escapeHtml(item.name)}" loading="lazy" decoding="async" />
+            <img src="${escapeHtml(previewAssetUrl(item.image))}"${fsImgAttr(item.image)} data-raw-src="${escapeHtml(assetUrl(item.image))}" alt="${escapeHtml(item.name)}" loading="lazy" decoding="async" />
           </div>
 
           <div class="prod-info">
@@ -1072,6 +1209,7 @@
       `;
       })
       .join("");
+    hydrateCloudImages(container);
   }
 
   function renderTextEditor() {
@@ -1203,28 +1341,43 @@
         pf.facebookUrl || "https://www.facebook.com/mohamed.ksiksi001?mibextid=wwXIfr&mibextid=wwXIfr";
     }
     if (IS_GH_PAGES) {
-      const connected = Boolean(getGhPat());
       const ghBox = document.getElementById("gh-sync-box");
       const ghStatus = document.getElementById("gh-sync-status");
       const banner = document.getElementById("gh-mode-banner");
       const bannerText = document.getElementById("gh-mode-banner-text");
       const bannerBtn = document.getElementById("gh-banner-connect-btn");
       if (ghBox) ghBox.classList.remove("hidden");
-      if (ghStatus) {
-        ghStatus.textContent = connected
-          ? `Connecté à ${GH_OWNER}/${GH_REPO} ✓ — chaque modification est publiée en direct pour tous les clients.`
-          : `Mode local actif : ajoutez un token GitHub une seule fois pour publier automatiquement pour tous les visiteurs.`;
+
+      if (IS_CLOUD_LIVE) {
+        if (ghStatus) {
+          ghStatus.textContent = `Cloud Live Firebase Actif ✓ — Toutes vos modifications (prix, produits, photos, textes) sont publiées instantanément pour TOUS les visiteurs sur le Store et le Portfolio.`;
+        }
+        if (banner) {
+          banner.classList.remove("hidden");
+          banner.classList.add("is-connected");
+        }
+        if (bannerText) {
+          bannerText.textContent = `Cloud Live Actif (Firebase) ✓ — Chaque modification & photo s'applique immédiatement à TOUS les clients (Store & Portfolio).`;
+        }
+        if (bannerBtn) bannerBtn.classList.add("hidden");
+      } else {
+        const connected = Boolean(getGhPat());
+        if (ghStatus) {
+          ghStatus.textContent = connected
+            ? `Connecté à ${GH_OWNER}/${GH_REPO} ✓ — chaque modification est publiée en direct pour tous les clients.`
+            : `Mode local actif : ajoutez un token GitHub une seule fois pour publier automatiquement pour tous les visiteurs.`;
+        }
+        if (banner) {
+          banner.classList.remove("hidden");
+          banner.classList.toggle("is-connected", connected);
+        }
+        if (bannerText) {
+          bannerText.textContent = connected
+            ? `Sync GitHub Live Actif (${GH_OWNER}/${GH_REPO}) ✓ — Chaque modification s'applique immédiatement sur le Store pour tous les clients.`
+            : `Mode Local uniquement (cet appareil) — Connectez votre token GitHub 1 fois pour que vos modifications s'appliquent à TOUS les clients.`;
+        }
+        if (bannerBtn) bannerBtn.classList.toggle("hidden", connected);
       }
-      if (banner) {
-        banner.classList.remove("hidden");
-        banner.classList.toggle("is-connected", connected);
-      }
-      if (bannerText) {
-        bannerText.textContent = connected
-          ? `Sync GitHub Live Actif (${GH_OWNER}/${GH_REPO}) ✓ — Chaque modification s'applique immédiatement sur le Store pour tous les clients.`
-          : `Mode Local uniquement (cet appareil) — Connectez votre token GitHub 1 fois pour que vos modifications s'appliquent à TOUS les clients.`;
-      }
-      if (bannerBtn) bannerBtn.classList.toggle("hidden", connected);
     }
   }
 
@@ -1232,6 +1385,10 @@
   // Product Modal (Add / Edit)
   // =========================================================================
   function formatAssetLabel(url) {
+    if (cloudAssetLabels.has(url)) {
+      const raw = cloudAssetLabels.get(url);
+      return raw.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").slice(0, 28) || "Photo Cloud";
+    }
     const file = String(url || "").split("/").pop() || "";
     return file
       .replace(/\.[^.]+$/, "")
@@ -1247,12 +1404,13 @@
       .map(
         (url) => `
       <button type="button" class="gallery-item ${normalizedSelected && assetUrl(url) === normalizedSelected ? "selected" : ""}" data-pick-asset="${escapeHtml(assetUrl(url))}" title="${escapeHtml(formatAssetLabel(url))}">
-        <img src="${escapeHtml(previewAssetUrl(url))}" data-raw-src="${escapeHtml(assetUrl(url))}" alt="${escapeHtml(formatAssetLabel(url))}" loading="lazy" decoding="async" />
+        <img src="${escapeHtml(previewAssetUrl(url))}"${fsImgAttr(url)} data-raw-src="${escapeHtml(assetUrl(url))}" alt="${escapeHtml(formatAssetLabel(url))}" loading="lazy" decoding="async" />
         <span>${escapeHtml(formatAssetLabel(url))}</span>
       </button>
     `
       )
       .join("");
+    hydrateCloudImages(gal);
   }
 
   function openProductModal(bucket = null, id = null) {
@@ -1794,13 +1952,14 @@
         const sel = e.target.closest("[data-order-status]");
         if (!sel) return;
         const orderId = sel.dataset.orderStatus;
+        const docId = sel.dataset.orderDocId || "";
         const status = sel.value;
         try {
           await api("/api/staff/orders", {
             method: "PUT",
-            body: JSON.stringify({ orderId, status })
+            body: JSON.stringify({ orderId, docId, status })
           });
-          const target = state.orders.find((o) => o.orderId === orderId);
+          const target = state.orders.find((o) => (docId ? o._docId === docId : o.orderId === orderId));
           if (target) target.status = status;
           renderOrders();
           toast(`Commande ${orderId} → ${status} ✓`);
@@ -1822,13 +1981,14 @@
         const delBtn = e.target.closest("[data-del-order]");
         if (delBtn) {
           const orderId = delBtn.dataset.delOrder;
+          const docId = delBtn.dataset.orderDocId || "";
           if (!confirm(`Supprimer la commande ${orderId} ?`)) return;
           try {
             await api("/api/staff/orders", {
               method: "DELETE",
-              body: JSON.stringify({ orderId })
+              body: JSON.stringify({ orderId, docId })
             });
-            state.orders = state.orders.filter((o) => o.orderId !== orderId);
+            state.orders = state.orders.filter((o) => (docId ? o._docId !== docId : o.orderId !== orderId));
             renderOrders();
             toast(`Commande ${orderId} supprimée ✓`);
           } catch (err) {
@@ -2074,7 +2234,9 @@
 
     // Reset Catalog
     document.getElementById("reset-store-btn").addEventListener("click", async () => {
-      const msg = IS_GH_PAGES
+      const msg = IS_CLOUD_LIVE
+        ? "Réinitialiser tous les produits et textes aux valeurs d'origine sur le Store Live ?"
+        : IS_GH_PAGES
         ? "Recharger la dernière version publiée sur GitHub et effacer les brouillons locaux ?"
         : "Réinitialiser tous les produits et textes aux valeurs d'origine ?";
       if (!confirm(msg)) return;
@@ -2082,7 +2244,7 @@
         const res = await api("/api/store/reset", { method: "POST" });
         state.data = res.data;
         renderAll();
-        toast(IS_GH_PAGES ? "Catalogue synchronisé avec GitHub ✓" : "Catalogue réinitialisé ✓");
+        toast(IS_CLOUD_LIVE ? "Catalogue réinitialisé et publié en direct ✓" : IS_GH_PAGES ? "Catalogue synchronisé avec GitHub ✓" : "Catalogue réinitialisé ✓");
       } catch (err) {
         toast(err.message, true);
       }

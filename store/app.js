@@ -97,13 +97,28 @@
   const IS_FILE_MODE = window.location.protocol === "file:";
   const IS_GH_PAGES = /\.github\.io$/i.test(window.location.hostname);
   const IS_STATIC_HOST = IS_FILE_MODE || IS_GH_PAGES;
+  const IS_CLOUD_LIVE = IS_GH_PAGES && Boolean(window.FirebaseLive);
   const GH_OWNER = IS_GH_PAGES ? window.location.hostname.split(".")[0] : "9ahwaji-shop";
   const GH_REPO = IS_GH_PAGES ? window.location.pathname.split("/").filter(Boolean)[0] || "9ahwaji-Shop" : "9ahwaji-Shop";
   const GH_STORE_OVERRIDE_KEY = "9ahwaji_gh_store_override_v1";
   const STATIC_USERS_KEY = "9ahwaji_static_users_v1";
   const STATIC_ORDERS_KEY = "9ahwaji_static_orders_v1";
+  const CLOUD_IMG_PLACEHOLDER =
+    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Crect fill='%2311131A' width='64' height='64'/%3E%3C/svg%3E";
   const syncChannel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("9ahwaji_live_sync") : null;
   let lastGhApiProbe = 0;
+
+  function isCloudImg(src) {
+    return Boolean(window.FirebaseLive && window.FirebaseLive.isFsImageRef(src));
+  }
+
+  function fsImgAttr(src) {
+    return isCloudImg(src) ? ` data-fs-img="${escapeHtml(String(src))}"` : "";
+  }
+
+  function hydrateCloudImages(root = document) {
+    if (window.FirebaseLive) window.FirebaseLive.hydrateImages(root);
+  }
 
   function broadcastSync(type, payload = null) {
     if (!syncChannel) return;
@@ -117,6 +132,7 @@
   function assetUrl(src) {
     const val = String(src || "").trim();
     if (!val) return "./assets/logo.jpg";
+    if (isCloudImg(val)) return window.FirebaseLive.getCachedImage(val) || CLOUD_IMG_PLACEHOLDER;
     if (/^(https?:|data:)/i.test(val)) return val;
     if (val === "logo.jpg" || val === "/logo.jpg") return "./assets/logo.jpg";
     if (val.startsWith("../")) return `.${val.slice(2)}`;
@@ -128,7 +144,7 @@
   function toRawGitHubAssetUrl(src) {
     if (!IS_GH_PAGES) return "";
     const val = String(src || "").trim();
-    if (!val || /^(https?:|data:)/i.test(val)) return "";
+    if (!val || isCloudImg(val) || /^(https?:|data:)/i.test(val)) return "";
     const clean = assetUrl(val).replace(/^\.\//, "/");
     if (!clean.startsWith("/assets/")) return "";
     return `https://raw.githubusercontent.com/${GH_OWNER}/${GH_REPO}/main${clean}`;
@@ -339,7 +355,7 @@
   function renderSmartMedia(image, alt, mediaMode = "cover") {
     const src = escapeHtml(assetUrl(image));
     const rawAttr = escapeHtml(String(image || ""));
-    return `<img src="${src}" data-raw-src="${rawAttr}" alt="${escapeHtml(alt)}" class="media-main" loading="lazy" decoding="async" />`;
+    return `<img src="${src}"${fsImgAttr(image)} data-raw-src="${rawAttr}" alt="${escapeHtml(alt)}" class="media-main" loading="lazy" decoding="async" />`;
   }
 
   // =========================================================================
@@ -396,6 +412,18 @@
       let best = null;
 
       if (IS_STATIC_HOST) {
+        if (IS_CLOUD_LIVE) {
+          try {
+            const cloudCatalog = await window.FirebaseLive.getCatalog();
+            if (cloudCatalog && typeof cloudCatalog === "object") {
+              applyLiveStoreObject(cloudCatalog);
+              return;
+            }
+          } catch {
+            // Fall back cleanly to static files / localStorage if offline
+          }
+        }
+
         try {
           const overrideRaw = localStorage.getItem(GH_STORE_OVERRIDE_KEY);
           if (overrideRaw) best = JSON.parse(overrideRaw);
@@ -529,6 +557,9 @@
         localStorage.setItem(STATIC_ORDERS_KEY, JSON.stringify(nextOrders));
       } catch {
         // Ignore storage error
+      }
+      if (IS_CLOUD_LIVE) {
+        window.FirebaseLive.createOrder(orderEntry).catch(() => {});
       }
       if (current) {
         current.orders = Array.isArray(current.orders) ? current.orders : [];
@@ -783,7 +814,7 @@
 
     stage.innerHTML = `
       <div class="spotlight-visual ${isContain ? "media-contain" : ""}" data-open-modal="${slide.productId}">
-        <img src="${img}" data-raw-src="${rawAttr}" alt="${escapeHtml(title)}" class="media-main" decoding="async" />
+        <img src="${img}"${fsImgAttr(rawImg)} data-raw-src="${rawAttr}" alt="${escapeHtml(title)}" class="media-main" decoding="async" />
         <span class="rarity-pill ${slide.badgeClass || product.rarityClass || "rarity-gold"}">${escapeHtml(slide.badge || product.rarity || "HOT")}</span>
       </div>
       <div class="spotlight-info">
@@ -813,12 +844,13 @@
         const sImg = escapeHtml(assetUrl(sRawImg));
         return `
       <button type="button" class="spotlight-thumb ${idx === state.carouselIndex ? "active" : ""}" data-slide-idx="${idx}" aria-label="${escapeHtml(sTitle)}">
-        <img src="${sImg}" data-raw-src="${escapeHtml(String(sRawImg))}" alt="${escapeHtml(sTitle)}" loading="lazy" decoding="async" />
+        <img src="${sImg}"${fsImgAttr(sRawImg)} data-raw-src="${escapeHtml(String(sRawImg))}" alt="${escapeHtml(sTitle)}" loading="lazy" decoding="async" />
         <span>${escapeHtml(sTitle)}</span>
       </button>
     `;
       })
       .join("");
+    hydrateCloudImages(document.getElementById("spotlight-carousel"));
   }
 
   function stepCarousel(delta) {
@@ -1056,7 +1088,7 @@
 
         <div class="diamond-card-hero">
           <div class="diamond-thumb" data-open-modal="${item.id}" style="cursor:pointer;">
-            <img src="${escapeHtml(assetUrl(item.image))}" data-raw-src="${escapeHtml(String(item.image || ""))}" alt="${escapeHtml(item.name)}" loading="lazy" decoding="async" />
+            <img src="${escapeHtml(assetUrl(item.image))}"${fsImgAttr(item.image)} data-raw-src="${escapeHtml(String(item.image || ""))}" alt="${escapeHtml(item.name)}" loading="lazy" decoding="async" />
           </div>
           <div class="diamond-meta">
             <h3>${escapeHtml(item.name)}</h3>
@@ -1234,6 +1266,7 @@
     if (!state.activeCategory && !q) {
       catsGrid.classList.remove("hidden");
       detailWrap.classList.add("hidden");
+      hydrateCloudImages(catsGrid);
       return;
     }
 
@@ -1279,6 +1312,7 @@
           })
           .join("");
       }
+      hydrateCloudImages(detailWrap);
       return;
     }
 
@@ -1367,6 +1401,7 @@
         return renderSkinCardHtml(item);
       })
       .join("");
+    hydrateCloudImages(detailWrap);
   }
 
   function openCategory(catId, shouldScroll = false) {
@@ -1460,6 +1495,17 @@
   }
 
   async function loadReviews() {
+    if (IS_CLOUD_LIVE) {
+      try {
+        state.reviews = await window.FirebaseLive.listReviews();
+        renderReviews();
+        return;
+      } catch {
+        state.reviews = readLocalReviews();
+        renderReviews();
+        return;
+      }
+    }
     if (IS_STATIC_HOST) {
       state.reviews = readLocalReviews();
       renderReviews();
@@ -1770,7 +1816,7 @@
         if (!p) return "";
         return `
           <div class="cart-item">
-            <img src="${escapeHtml(assetUrl(p.image))}" data-raw-src="${escapeHtml(String(p.image || ""))}" alt="${escapeHtml(p.name)}" class="cart-item-img" />
+            <img src="${escapeHtml(assetUrl(p.image))}"${fsImgAttr(p.image)} data-raw-src="${escapeHtml(String(p.image || ""))}" alt="${escapeHtml(p.name)}" class="cart-item-img" />
             <div class="cart-item-info">
               <h4 title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</h4>
               <div class="cart-item-sub">
@@ -1790,6 +1836,7 @@
       .join("");
 
     document.getElementById("cart-total-price").textContent = totalPriceStr;
+    hydrateCloudImages(listEl);
     updateWhatsAppPreview();
   }
 
@@ -1821,13 +1868,24 @@
     const src = assetUrl(product.image);
     delete modalImg.dataset.ghFallbackTried;
     modalImg.dataset.rawSrc = String(product.image || "");
+    if (isCloudImg(product.image)) {
+      modalImg.setAttribute("data-fs-img", product.image);
+    } else {
+      modalImg.removeAttribute("data-fs-img");
+    }
     modalImg.src = src;
     modalImg.alt = product.name;
     if (modalBlur) {
       delete modalBlur.dataset.ghFallbackTried;
       modalBlur.dataset.rawSrc = String(product.image || "");
+      if (isCloudImg(product.image)) {
+        modalBlur.setAttribute("data-fs-img", product.image);
+      } else {
+        modalBlur.removeAttribute("data-fs-img");
+      }
       modalBlur.src = src;
     }
+    hydrateCloudImages(document.getElementById("product-modal"));
 
     document.getElementById("modal-era").textContent = product.era;
     document.getElementById("modal-rarity").textContent = product.rarity || product.badge || product.bonus || "INSTANT";
@@ -2311,6 +2369,22 @@
 
         if (name.length < 2 || comment.length < 6) {
           showToast(t("toast_review_error"), true);
+          return;
+        }
+
+        if (IS_CLOUD_LIVE) {
+          try {
+            const created = await window.FirebaseLive.createReview({ name, item, rating, comment });
+            state.reviews = [created, ...state.reviews].slice(0, 100);
+            broadcastSync("reviews_updated");
+            renderReviews();
+            commentEl.value = "";
+            state.reviewRating = 5;
+            syncStarPicker();
+            showToast(t("toast_review_saved"));
+          } catch (err) {
+            showToast(err.message || t("toast_review_error"), true);
+          }
           return;
         }
 

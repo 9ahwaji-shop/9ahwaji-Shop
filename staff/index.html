@@ -10,8 +10,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700&family=Chakra+Petch:wght@600;700&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="../shared/design-system.css?v=16" />
-  <link rel="stylesheet" href="./staff.css?v=17" />
+  <link rel="stylesheet" href="../shared/design-system.css?v=18" />
+  <link rel="stylesheet" href="./staff.css?v=18" />
 </head>
 <body>
   <a href="#panel-products" class="skip-link">Aller au contenu</a>
@@ -272,19 +272,22 @@
 
           <section class="card-box">
             <div id="gh-sync-box" class="hidden">
-              <h3>Sync GitHub Live (Pour Tous les Clients)</h3>
-              <p class="muted" id="gh-sync-status">Connectez votre token GitHub 1 seule fois pour que chaque modification et image s'applique à tous les visiteurs.</p>
-              <form id="gh-pat-form" class="form-stack" style="margin-top:10px;">
-                <div class="field">
-                  <label for="gh-pat-input">Token GitHub (Contents: Read &amp; Write sur 9ahwaji-Shop)</label>
-                  <input type="password" id="gh-pat-input" placeholder="github_pat_... ou ghp_..." autocomplete="off" />
-                  <small class="hint">Dans GitHub : Repository <strong>9ahwaji-Shop</strong> → Permissions → <strong>Contents: Read and write</strong>. <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer" style="color:var(--gold);text-decoration:underline;">Créer un token ↗</a></small>
-                </div>
-                <div class="backup-actions">
-                  <button type="submit" class="sbtn sbtn-wa">Connecter GitHub</button>
-                  <button type="button" class="sbtn sbtn-ghost" id="gh-pat-clear-btn">Déconnecter</button>
-                </div>
-              </form>
+              <h3>Cloud Live Sync (Firebase)</h3>
+              <p class="muted" id="gh-sync-status">Cloud Live actif : chaque modification, prix et photo est publié instantanément pour tous les visiteurs (Store &amp; Portfolio).</p>
+              <details class="advanced-box" style="margin-top:12px;">
+                <summary>Optionnel : Backup GitHub Repo</summary>
+                <form id="gh-pat-form" class="form-stack" style="margin-top:10px;">
+                  <div class="field">
+                    <label for="gh-pat-input">Token GitHub (Optionnel — déjà synchronisé par Firebase)</label>
+                    <input type="password" id="gh-pat-input" placeholder="github_pat_... ou ghp_..." autocomplete="off" />
+                    <small class="hint">Optionnel uniquement si vous souhaitez aussi commiter un backup sur GitHub.</small>
+                  </div>
+                  <div class="backup-actions">
+                    <button type="submit" class="sbtn sbtn-wa">Connecter GitHub</button>
+                    <button type="button" class="sbtn sbtn-ghost" id="gh-pat-clear-btn">Déconnecter</button>
+                  </div>
+                </form>
+              </details>
               <hr class="divider" style="margin-top:16px;" />
             </div>
 
@@ -296,8 +299,8 @@
                   <input type="password" id="pw-current" required />
                 </div>
                 <div class="field">
-                  <label for="pw-new">Nouveau (min 4)</label>
-                  <input type="password" id="pw-new" minlength="4" required />
+                  <label for="pw-new">Nouveau (min 6)</label>
+                  <input type="password" id="pw-new" minlength="6" required />
                 </div>
               </div>
               <button type="submit" class="sbtn sbtn-gold">Changer Mot de Passe</button>
@@ -483,6 +486,7 @@
   <!-- Toast Container -->
   <div class="toast-container" id="staff-toasts" aria-live="polite"></div>
 
-  <script src="./staff.js?v=16"></script>
+  <script src="../shared/firebase-live.js?v=18"></script>
+  <script src="./staff.js?v=18"></script>
 </body>
 </html>
