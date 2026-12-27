@@ -12,11 +12,54 @@
   const GH_STORE_OVERRIDE_KEY = "9ahwaji_gh_store_override_v1";
   const STATIC_REVIEWS_KEY = "9ahwaji_store_reviews_v1";
   const STATIC_USERS_KEY = "9ahwaji_static_users_v1";
+  const STATIC_ORDERS_KEY = "9ahwaji_static_orders_v1";
   const DEFAULT_PW_SHA256 = "e8e7512be61c18d74ef25e7534f30a79e94c532d64694c2111734a27004cc73b";
   let ghStoreSha = "";
   const uploadedPreviewMap = new Map();
   let activeUploadPromise = null;
   let modalSessionId = 0;
+  let saveQueue = Promise.resolve();
+  const syncChannel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("9ahwaji_live_sync") : null;
+
+  function broadcastSync(type, payload = null) {
+    if (!syncChannel) return;
+    try {
+      syncChannel.postMessage({ type, payload, at: Date.now() });
+    } catch {
+      // Ignore BroadcastChannel errors
+    }
+  }
+
+  function pickNewerStore(a, b) {
+    if (!a) return b;
+    if (!b) return a;
+    const ta = a.updatedAt ? Date.parse(a.updatedAt) || 0 : 0;
+    const tb = b.updatedAt ? Date.parse(b.updatedAt) || 0 : 0;
+    return tb > ta ? b : a;
+  }
+
+  function generateDataJsSource(store) {
+    return [
+      "/**",
+      " * 9ahwaji Store — Catalog & Configuration (Auto-synced from Staff App)",
+      " */",
+      "",
+      `const STORE_CONFIG = ${JSON.stringify(store.config || {}, null, 2)};`,
+      "",
+      `const TRANSLATIONS = ${JSON.stringify(store.translations || {}, null, 2)};`,
+      "",
+      `const FEATURED_SLIDES = ${JSON.stringify(store.featuredSlides || [], null, 2)};`,
+      "",
+      `const DIAMOND_PACKS = ${JSON.stringify(store.diamonds || [], null, 2)};`,
+      "",
+      `const REDEEM_CODES = ${JSON.stringify(store.codes || [], null, 2)};`,
+      "",
+      `const SKINS_AND_MORE = ${JSON.stringify(store.skins || [], null, 2)};`,
+      "",
+      `const FAQS = ${JSON.stringify(store.faqs || [], null, 2)};`,
+      ""
+    ].join("\n");
+  }
 
   const state = {
     token: localStorage.getItem(TOKEN_KEY) || "",
@@ -62,17 +105,28 @@
       ]
     },
     {
-      title: "Titres des Sections Catalogue",
+      title: "Catégories, Spotlight & Avis",
       fields: [
+        { key: "sec_cats_eyebrow", label: "Catégories — Surtitre", multiline: false },
+        { key: "sec_cats_title", label: "Catégories — Titre Principal", multiline: false },
+        { key: "sec_cats_desc", label: "Catégories — Description", multiline: true },
+        { key: "cat_d26_title", label: "Catégorie FF 2026 — Titre", multiline: false },
+        { key: "cat_d26_desc", label: "Catégorie FF 2026 — Description", multiline: false },
+        { key: "cat_d19_title", label: "Catégorie FF 2019 — Titre", multiline: false },
+        { key: "cat_d19_desc", label: "Catégorie FF 2019 — Description", multiline: false },
+        { key: "cat_vip_title", label: "Catégorie VIP — Titre", multiline: false },
+        { key: "cat_montage_title", label: "Catégorie Montage — Titre", multiline: false },
+        { key: "cat_montage_desc", label: "Catégorie Montage — Description", multiline: false },
+        { key: "cat_skins_title", label: "Catégorie Skinet OG — Titre", multiline: false },
+        { key: "cat_weapons_title", label: "Catégorie Armes — Titre", multiline: false },
+        { key: "cat_megaluck_title", label: "Catégorie MegaLuck — Titre", multiline: false },
+        { key: "cat_codes_title", label: "Catégorie Codet — Titre", multiline: false },
         { key: "sec_featured_eyebrow", label: "Spotlight — Surtitre", multiline: false },
         { key: "sec_featured_title", label: "Spotlight — Titre", multiline: false },
         { key: "sec_featured_desc", label: "Spotlight — Description", multiline: true },
-        { key: "sec_diamonds_title", label: "Section Diamonds — Titre", multiline: false },
-        { key: "sec_diamonds_desc", label: "Section Diamonds — Description", multiline: true },
-        { key: "sec_codes_title", label: "Section Codet & Combos — Titre", multiline: false },
-        { key: "sec_codes_desc", label: "Section Codet & Combos — Description", multiline: true },
-        { key: "sec_skins_title", label: "Section Skinet & Armes — Titre", multiline: false },
-        { key: "sec_skins_desc", label: "Section Skinet & Armes — Description", multiline: true }
+        { key: "sec_reviews_title", label: "Avis Clients — Titre", multiline: false },
+        { key: "sec_reviews_desc", label: "Avis Clients — Description", multiline: true },
+        { key: "sec_faq_title", label: "FAQ — Titre", multiline: false }
       ]
     },
     {
@@ -327,36 +381,52 @@
     if (url === "/api/store" && method === "GET") {
       const pat = getGhPat();
       let remoteStore = null;
+
+      const fetches = [
+        fetch(`../data/store-data.json?t=${Date.now()}`, { cache: "no-store" })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+        fetch(`https://raw.githubusercontent.com/${GH_OWNER}/${GH_REPO}/main/data/store-data.json?t=${Date.now()}`, { cache: "no-store" })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null)
+      ];
+
       if (pat) {
-        const { res, json } = await ghFetch(`/repos/${GH_OWNER}/${GH_REPO}/contents/data/store-data.json?ref=main`);
-        if (res.ok) {
-          ghStoreSha = json.sha || "";
-          let text = "";
-          if (json.content) {
-            text = base64ToUtf8(json.content);
-          } else if (json.sha) {
-            const blob = await ghFetch(`/repos/${GH_OWNER}/${GH_REPO}/git/blobs/${json.sha}`);
-            if (blob.res.ok) text = base64ToUtf8(blob.json.content);
-          }
-          if (text) remoteStore = JSON.parse(text.replace(/^\uFEFF/, ""));
-        }
+        fetches.push(
+          (async () => {
+            const { res, json } = await ghFetch(`/repos/${GH_OWNER}/${GH_REPO}/contents/data/store-data.json?ref=main`);
+            if (!res.ok) return null;
+            ghStoreSha = json.sha || "";
+            let text = "";
+            if (json.content) {
+              text = base64ToUtf8(json.content);
+            } else if (json.sha) {
+              const blob = await ghFetch(`/repos/${GH_OWNER}/${GH_REPO}/git/blobs/${json.sha}`);
+              if (blob.res.ok) text = base64ToUtf8(blob.json.content);
+            }
+            return text ? JSON.parse(text.replace(/^\uFEFF/, "")) : null;
+          })().catch(() => null)
+        );
       }
-      if (!remoteStore) {
-        const res = await fetch(`../data/store-data.json?t=${Date.now()}`, { cache: "no-store" });
-        if (!res.ok) throw new Error("Impossible de charger le catalogue du Store.");
-        remoteStore = await res.json();
-      }
+
+      const candidates = await Promise.all(fetches);
+      candidates.forEach((c) => {
+        if (c && typeof c === "object") remoteStore = pickNewerStore(remoteStore, c);
+      });
+
       try {
         const localRaw = localStorage.getItem(GH_STORE_OVERRIDE_KEY);
         if (localRaw) {
           const localObj = JSON.parse(localRaw);
-          if (localObj && localObj.updatedAt && (!remoteStore.updatedAt || Date.parse(localObj.updatedAt) > Date.parse(remoteStore.updatedAt))) {
-            return localObj;
+          if (localObj && typeof localObj === "object") {
+            remoteStore = pickNewerStore(remoteStore, localObj);
           }
         }
       } catch {
         // Ignore corrupt local override
       }
+
+      if (!remoteStore) throw new Error("Impossible de charger le catalogue du Store.");
       return remoteStore;
     }
 
@@ -365,51 +435,118 @@
       const pat = getGhPat();
       try {
         localStorage.setItem(GH_STORE_OVERRIDE_KEY, JSON.stringify(updated));
-      } catch (storageErr) {
+      } catch {
         if (!pat) {
           throw new Error("Mémoire locale pleine pour les images — connectez GitHub Sync dans Paramètres pour stocker des images illimitées.");
         }
       }
+      broadcastSync("store_updated", updated);
 
       if (!pat) {
         return { ok: true, updatedAt: updated.updatedAt, localOnly: true };
       }
 
-      const contentB64 = utf8ToBase64(JSON.stringify(updated, null, 2) + "\n");
-      if (!ghStoreSha) {
+      const storeJsonStr = JSON.stringify(updated, null, 2) + "\n";
+      const dataJsStr = generateDataJsSource(updated);
+
+      // Atomic 1-commit update of BOTH data/store-data.json AND data/data.js via Git Data API
+      const pushAtomicDualCommit = async () => {
+        const refRes = await ghFetch(`/repos/${GH_OWNER}/${GH_REPO}/git/ref/heads/main`);
+        if (!refRes.res.ok || !refRes.json.object || !refRes.json.object.sha) return { ok: false, status: refRes.res.status, msg: refRes.json.message };
+        const baseCommitSha = refRes.json.object.sha;
+
+        const commitRes = await ghFetch(`/repos/${GH_OWNER}/${GH_REPO}/git/commits/${baseCommitSha}`);
+        if (!commitRes.res.ok || !commitRes.json.tree) return { ok: false, status: commitRes.res.status, msg: commitRes.json.message };
+        const baseTreeSha = commitRes.json.tree.sha;
+
+        const [jsonBlob, jsBlob] = await Promise.all([
+          ghFetch(`/repos/${GH_OWNER}/${GH_REPO}/git/blobs`, {
+            method: "POST",
+            body: JSON.stringify({ content: utf8ToBase64(storeJsonStr), encoding: "base64" })
+          }),
+          ghFetch(`/repos/${GH_OWNER}/${GH_REPO}/git/blobs`, {
+            method: "POST",
+            body: JSON.stringify({ content: utf8ToBase64(dataJsStr), encoding: "base64" })
+          })
+        ]);
+        if (!jsonBlob.res.ok || !jsBlob.res.ok) {
+          return { ok: false, status: jsonBlob.res.status || jsBlob.res.status, msg: jsonBlob.json.message || jsBlob.json.message };
+        }
+
+        const treeRes = await ghFetch(`/repos/${GH_OWNER}/${GH_REPO}/git/trees`, {
+          method: "POST",
+          body: JSON.stringify({
+            base_tree: baseTreeSha,
+            tree: [
+              { path: "data/store-data.json", mode: "100644", type: "blob", sha: jsonBlob.json.sha },
+              { path: "data/data.js", mode: "100644", type: "blob", sha: jsBlob.json.sha }
+            ]
+          })
+        });
+        if (!treeRes.res.ok) return { ok: false, status: treeRes.res.status, msg: treeRes.json.message };
+
+        const newCommit = await ghFetch(`/repos/${GH_OWNER}/${GH_REPO}/git/commits`, {
+          method: "POST",
+          body: JSON.stringify({
+            message: "Live catalog update from 9ahwaji Staff App",
+            tree: treeRes.json.sha,
+            parents: [baseCommitSha]
+          })
+        });
+        if (!newCommit.res.ok) return { ok: false, status: newCommit.res.status, msg: newCommit.json.message };
+
+        const patchRef = await ghFetch(`/repos/${GH_OWNER}/${GH_REPO}/git/refs/heads/main`, {
+          method: "PATCH",
+          body: JSON.stringify({ sha: newCommit.json.sha, force: false })
+        });
+        if (!patchRef.res.ok) return { ok: false, status: patchRef.res.status, msg: patchRef.json.message };
+
+        ghStoreSha = jsonBlob.json.sha;
+        return { ok: true };
+      };
+
+      let pushed = await pushAtomicDualCommit();
+      if (!pushed.ok && (pushed.status === 409 || pushed.status === 422)) {
+        pushed = await pushAtomicDualCommit();
+      }
+      if (!pushed.ok) {
+        // Fallback to single-file Contents API PUT on store-data.json
+        const contentB64 = utf8ToBase64(storeJsonStr);
         const cur = await ghFetch(`/repos/${GH_OWNER}/${GH_REPO}/contents/data/store-data.json?ref=main`);
         if (cur.res.ok && cur.json.sha) ghStoreSha = cur.json.sha;
-      }
-      const putOnce = async (sha) =>
-        ghFetch(`/repos/${GH_OWNER}/${GH_REPO}/contents/data/store-data.json`, {
+        const result = await ghFetch(`/repos/${GH_OWNER}/${GH_REPO}/contents/data/store-data.json`, {
           method: "PUT",
           body: JSON.stringify({
             message: "Update store catalog from Online Staff App",
             content: contentB64,
-            sha,
+            sha: ghStoreSha,
             branch: "main"
           })
         });
-      let result = await putOnce(ghStoreSha);
-      if (result.res.status === 409 || result.res.status === 422) {
-        const latest = await ghFetch(`/repos/${GH_OWNER}/${GH_REPO}/contents/data/store-data.json?ref=main`);
-        if (latest.res.ok && latest.json.sha) {
-          ghStoreSha = latest.json.sha;
-          result = await putOnce(ghStoreSha);
+        if (!result.res.ok) {
+          throw new Error(result.json.message || pushed.msg || `Erreur publication GitHub (${result.res.status})`);
         }
+        if (result.json.content && result.json.content.sha) ghStoreSha = result.json.content.sha;
       }
-      if (!result.res.ok) {
-        throw new Error(result.json.message || `Erreur publication GitHub (${result.res.status})`);
-      }
-      if (result.json.content && result.json.content.sha) ghStoreSha = result.json.content.sha;
       return { ok: true, updatedAt: updated.updatedAt, pushedGitHub: true };
     }
 
     if (url === "/api/store/reset" && method === "POST") {
       localStorage.removeItem(GH_STORE_OVERRIDE_KEY);
-      const res = await fetch(`../data/store-data.json?t=${Date.now()}`, { cache: "no-store" });
-      if (!res.ok) throw new Error("Impossible de réinitialiser le catalogue.");
-      const fresh = await res.json();
+      let fresh = null;
+      const results = await Promise.all([
+        fetch(`https://raw.githubusercontent.com/${GH_OWNER}/${GH_REPO}/main/data/store-data.json?t=${Date.now()}`, { cache: "no-store" })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+        fetch(`../data/store-data.json?t=${Date.now()}`, { cache: "no-store" })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null)
+      ]);
+      results.forEach((c) => {
+        if (c && typeof c === "object") fresh = pickNewerStore(fresh, c);
+      });
+      if (!fresh) throw new Error("Impossible de recharger le catalogue live.");
+      broadcastSync("store_reset", fresh);
       return { ok: true, data: fresh };
     }
 
@@ -474,6 +611,7 @@
         const list = JSON.parse(localStorage.getItem(STATIC_REVIEWS_KEY) || "[]");
         const next = (Array.isArray(list) ? list : []).filter((r) => r.id !== body.id);
         localStorage.setItem(STATIC_REVIEWS_KEY, JSON.stringify(next));
+        broadcastSync("reviews_updated");
       } catch {
         // Ignore
       }
@@ -491,17 +629,74 @@
 
     if (url === "/api/staff/orders" && method === "GET") {
       try {
+        const map = new Map();
+        const direct = JSON.parse(localStorage.getItem(STATIC_ORDERS_KEY) || "[]");
+        (Array.isArray(direct) ? direct : []).forEach((o) => {
+          if (o && o.orderId) map.set(o.orderId, o);
+        });
         const users = JSON.parse(localStorage.getItem(STATIC_USERS_KEY) || "[]");
-        const orders = [];
         (Array.isArray(users) ? users : []).forEach((u) => {
           (u.orders || []).forEach((o) => {
-            orders.push({ ...o, customerName: u.name, customerContact: u.identifier });
+            if (o && o.orderId && !map.has(o.orderId)) {
+              map.set(o.orderId, { ...o, customerName: u.name, customerContact: u.identifier });
+            }
           });
         });
+        const orders = Array.from(map.values()).sort(
+          (a, b) => (Date.parse(b.createdAt || 0) || 0) - (Date.parse(a.createdAt || 0) || 0)
+        );
         return { orders };
       } catch {
         return { orders: [] };
       }
+    }
+
+    if (url === "/api/staff/orders" && method === "PUT") {
+      const orderId = String(body.orderId || "").trim();
+      const status = String(body.status || "En attente");
+      try {
+        const direct = JSON.parse(localStorage.getItem(STATIC_ORDERS_KEY) || "[]");
+        if (Array.isArray(direct)) {
+          direct.forEach((o) => {
+            if (o && o.orderId === orderId) o.status = status;
+          });
+          localStorage.setItem(STATIC_ORDERS_KEY, JSON.stringify(direct));
+        }
+        const users = JSON.parse(localStorage.getItem(STATIC_USERS_KEY) || "[]");
+        if (Array.isArray(users)) {
+          users.forEach((u) => {
+            (u.orders || []).forEach((o) => {
+              if (o && o.orderId === orderId) o.status = status;
+            });
+          });
+          localStorage.setItem(STATIC_USERS_KEY, JSON.stringify(users));
+        }
+        broadcastSync("orders_updated");
+      } catch {
+        // Ignore storage error
+      }
+      return { ok: true };
+    }
+
+    if (url === "/api/staff/orders" && method === "DELETE") {
+      const orderId = String(body.orderId || "").trim();
+      try {
+        const direct = JSON.parse(localStorage.getItem(STATIC_ORDERS_KEY) || "[]");
+        if (Array.isArray(direct)) {
+          localStorage.setItem(STATIC_ORDERS_KEY, JSON.stringify(direct.filter((o) => o && o.orderId !== orderId)));
+        }
+        const users = JSON.parse(localStorage.getItem(STATIC_USERS_KEY) || "[]");
+        if (Array.isArray(users)) {
+          users.forEach((u) => {
+            if (Array.isArray(u.orders)) u.orders = u.orders.filter((o) => o && o.orderId !== orderId);
+          });
+          localStorage.setItem(STATIC_USERS_KEY, JSON.stringify(users));
+        }
+        broadcastSync("orders_updated");
+      } catch {
+        // Ignore storage error
+      }
+      return { ok: true };
     }
 
     return { ok: true };
@@ -529,21 +724,28 @@
   }
 
   async function persistStore(successMsg = "Modifications publiées sur le Store ✓") {
-    const res = await api("/api/store", {
-      method: "PUT",
-      body: JSON.stringify(state.data)
-    });
-    if (res.updatedAt) {
-      state.data.updatedAt = res.updatedAt;
-      updateSyncTimestamp();
-    }
-    if (res.pushedGitHub) {
-      toast(`${successMsg} (GitHub Pages: ~30s)`);
-    } else if (res.localOnly) {
-      toast(`${successMsg} (Sauvegardé localement — ajoutez un token dans Paramètres pour publier à tous)`);
-    } else {
-      toast(successMsg);
-    }
+    const run = async () => {
+      const res = await api("/api/store", {
+        method: "PUT",
+        body: JSON.stringify(state.data)
+      });
+      if (res.updatedAt) {
+        state.data.updatedAt = res.updatedAt;
+        updateSyncTimestamp();
+      }
+      if (!IS_GH_PAGES) {
+        broadcastSync("store_updated", state.data);
+      }
+      if (res.pushedGitHub) {
+        toast(`${successMsg} (Publié partout : Store & Portfolio ✓)`);
+      } else if (res.localOnly) {
+        toast(`${successMsg} (Local — connectez GitHub dans Paramètres pour publier à tous)`);
+      } else {
+        toast(successMsg);
+      }
+    };
+    saveQueue = saveQueue.then(run, run);
+    return saveQueue;
   }
 
   function updateSyncTimestamp() {
@@ -1229,13 +1431,23 @@
 
     setProductFeatured(record, spotlight && !hidden);
 
+    const submitBtn = document.getElementById("prod-submit-btn");
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Publication...";
+    }
     try {
-      await persistStore(existingId ? `"${name}" mis à jour en direct ✓` : `"${name}" ajouté au Store ✓`);
+      await persistStore(existingId ? `"${name}" mis à jour partout ✓` : `"${name}" ajouté au Store ✓`);
       closeProductModal();
       renderStats();
       renderProducts();
     } catch (err) {
       toast(err.message, true);
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Enregistrer & Publier";
+      }
     }
   }
 
@@ -1305,6 +1517,18 @@
 
     // Topbar actions
     document.getElementById("quick-add-product-btn").addEventListener("click", () => openProductModal());
+    const forceRefreshBtn = document.getElementById("force-refresh-btn");
+    if (forceRefreshBtn) {
+      forceRefreshBtn.addEventListener("click", async () => {
+        try {
+          toast("Synchronisation en cours...");
+          await loadAllData();
+          toast("Catalogue synchronisé ✓");
+        } catch (err) {
+          toast(err.message || "Erreur synchronisation", true);
+        }
+      });
+    }
     document.getElementById("copy-store-url-btn").addEventListener("click", async () => {
       const storeUrl = new URL("../", window.location.href).href;
       const ok = await copyToClipboard(storeUrl);
@@ -1346,8 +1570,10 @@
         const target = (state.data[bucket] || []).find((p) => p.id === id);
         if (!target) return;
         target.price = val;
+        if (target.oldPrice && Number(target.oldPrice) <= val) delete target.oldPrice;
+        if (isProductFeatured(id)) setProductFeatured(target, true);
         try {
-          await persistStore(`Prix de "${target.name}" → ${val.toFixed(1)} ${state.data.config.currency} ✓`);
+          await persistStore(`Prix de "${target.name}" → ${val} ${state.data.config.currency} ✓`);
           renderProducts();
         } catch (err) {
           toast(err.message, true);
@@ -1443,10 +1669,17 @@
     document.getElementById("p-section").addEventListener("change", (e) => {
       const sec = e.target.value;
       const eraEl = document.getElementById("p-era");
-      if (!eraEl) return;
-      if (sec === "diamonds_2026" || sec === "diamonds_special") eraEl.value = "FF 2026";
-      else if (sec === "diamonds_2019") eraEl.value = "FF 2019";
-      else if (sec === "montage") eraEl.value = "Montage";
+      const modeEl = document.getElementById("p-media-mode");
+      const isNew = !document.getElementById("p-id").value.trim();
+      if (eraEl) {
+        if (sec === "diamonds_2026" || sec === "diamonds_special") eraEl.value = "FF 2026";
+        else if (sec === "diamonds_2019" || sec === "og2019" || sec === "weapons") eraEl.value = "FF 2019";
+        else if (sec === "montage") eraEl.value = "Montage";
+        else eraEl.value = "FF 2019 & 2026";
+      }
+      if (isNew && modeEl) {
+        modeEl.value = sec.startsWith("diamonds") || sec === "passes" ? "contain" : "cover";
+      }
     });
 
     document.getElementById("p-image").addEventListener("input", (e) => {
@@ -1695,15 +1928,35 @@
 
       if (waRaw.length < 8) return toast("Numéro WhatsApp invalide", true);
 
+      const oldWaDisp = (state.data.config.whatsappDisplay || "").trim();
       state.data.config.brandName = brandName;
       state.data.config.whatsappDisplay = waDisp;
       state.data.config.whatsappNumberRaw = waRaw;
       state.data.config.currency = currency;
       state.data.config.deliveryTime = deliveryTime;
 
+      // Propagate new WhatsApp number across all translations & FAQs automatically
+      if (oldWaDisp && oldWaDisp !== waDisp) {
+        Object.keys(state.data.translations || {}).forEach((lng) => {
+          const dict = state.data.translations[lng];
+          if (!dict) return;
+          Object.keys(dict).forEach((k) => {
+            if (typeof dict[k] === "string" && dict[k].includes(oldWaDisp)) {
+              dict[k] = dict[k].split(oldWaDisp).join(waDisp);
+            }
+          });
+        });
+        (state.data.faqs || []).forEach((f) => {
+          if (f && typeof f.q === "string") f.q = f.q.split(oldWaDisp).join(waDisp);
+          if (f && typeof f.a === "string") f.a = f.a.split(oldWaDisp).join(waDisp);
+        });
+      }
+
       try {
-        await persistStore("Paramètres du Store enregistrés et appliqués ✓");
+        await persistStore("Paramètres du Store enregistrés et appliqués partout ✓");
         renderProducts();
+        renderTextEditor();
+        renderReviewsAndFaqs();
       } catch (err) {
         toast(err.message, true);
       }
@@ -1765,8 +2018,14 @@
         if (!tok) return toast("Collez votre token GitHub.", true);
         try {
           const { res, json } = await ghFetch(`/repos/${GH_OWNER}/${GH_REPO}`, {}, tok);
-          if (!res.ok || !json.permissions || !json.permissions.push) {
-            throw new Error(`Token invalide ou sans permission d'écriture sur ${GH_OWNER}/${GH_REPO}.`);
+          if (res.status === 401) {
+            throw new Error("Token GitHub expiré ou invalide (401). Créez un nouveau token.");
+          }
+          if (!res.ok) {
+            throw new Error(`Accès refusé sur ${GH_OWNER}/${GH_REPO} (${res.status}). Sélectionnez le repo 9ahwaji-Shop.`);
+          }
+          if (json.permissions && json.permissions.push === false) {
+            throw new Error("Activez la permission Contents: Read and write sur votre token GitHub.");
           }
           localStorage.setItem(GH_PAT_KEY, tok);
           inp.value = "";
@@ -1815,14 +2074,59 @@
 
     // Reset Catalog
     document.getElementById("reset-store-btn").addEventListener("click", async () => {
-      if (!confirm("Réinitialiser tous les produits et textes aux valeurs d'origine ?")) return;
+      const msg = IS_GH_PAGES
+        ? "Recharger la dernière version publiée sur GitHub et effacer les brouillons locaux ?"
+        : "Réinitialiser tous les produits et textes aux valeurs d'origine ?";
+      if (!confirm(msg)) return;
       try {
         const res = await api("/api/store/reset", { method: "POST" });
         state.data = res.data;
         renderAll();
-        toast("Catalogue réinitialisé ✓");
+        toast(IS_GH_PAGES ? "Catalogue synchronisé avec GitHub ✓" : "Catalogue réinitialisé ✓");
       } catch (err) {
         toast(err.message, true);
+      }
+    });
+
+    // Auto-sync Staff App when orders/reviews arrive from Storefront or another tab updates data
+    if (syncChannel) {
+      syncChannel.addEventListener("message", (e) => {
+        if (!state.token || !e.data) return;
+        const modalOpen = document.getElementById("prod-modal-backdrop").classList.contains("open");
+        if (e.data.type === "orders_updated" || e.data.type === "reviews_updated") {
+          Promise.all([
+            api("/api/staff/orders").catch(() => ({ orders: state.orders })),
+            api("/api/staff/reviews").catch(() => ({ reviews: state.reviews })),
+            api("/api/staff/users").catch(() => ({ users: state.users }))
+          ]).then(([oRes, rRes, uRes]) => {
+            state.orders = oRes.orders || [];
+            state.reviews = rRes.reviews || [];
+            state.users = uRes.users || [];
+            renderOrders();
+            renderReviewsAndFaqs();
+          });
+        } else if ((e.data.type === "store_updated" || e.data.type === "store_reset") && e.data.payload && !modalOpen) {
+          state.data = e.data.payload;
+          updateSyncTimestamp();
+          renderAll();
+        }
+      });
+    }
+
+    window.addEventListener("storage", (e) => {
+      if (!state.token) return;
+      if (e.key === STATIC_ORDERS_KEY || e.key === STATIC_USERS_KEY || e.key === STATIC_REVIEWS_KEY) {
+        Promise.all([
+          api("/api/staff/orders").catch(() => ({ orders: state.orders })),
+          api("/api/staff/reviews").catch(() => ({ reviews: state.reviews })),
+          api("/api/staff/users").catch(() => ({ users: state.users }))
+        ]).then(([oRes, rRes, uRes]) => {
+          state.orders = oRes.orders || [];
+          state.reviews = rRes.reviews || [];
+          state.users = uRes.users || [];
+          renderOrders();
+          renderReviewsAndFaqs();
+        });
       }
     });
 

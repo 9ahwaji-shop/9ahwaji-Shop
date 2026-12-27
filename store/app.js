@@ -101,6 +101,18 @@
   const GH_REPO = IS_GH_PAGES ? window.location.pathname.split("/").filter(Boolean)[0] || "9ahwaji-Shop" : "9ahwaji-Shop";
   const GH_STORE_OVERRIDE_KEY = "9ahwaji_gh_store_override_v1";
   const STATIC_USERS_KEY = "9ahwaji_static_users_v1";
+  const STATIC_ORDERS_KEY = "9ahwaji_static_orders_v1";
+  const syncChannel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("9ahwaji_live_sync") : null;
+  let lastGhApiProbe = 0;
+
+  function broadcastSync(type, payload = null) {
+    if (!syncChannel) return;
+    try {
+      syncChannel.postMessage({ type, payload, at: Date.now() });
+    } catch {
+      // Ignore BroadcastChannel errors
+    }
+  }
 
   function assetUrl(src) {
     const val = String(src || "").trim();
@@ -358,6 +370,20 @@
       const exists = storeData.config.paymentMethods.some((m) => m.label === state.checkoutPayment);
       if (!exists) state.checkoutPayment = storeData.config.paymentMethods[0].label;
     }
+
+    // Clamp Spotlight index if featured slides changed
+    const activeSlides = getActiveSlides();
+    if (state.carouselIndex >= activeSlides.length) state.carouselIndex = 0;
+
+    // Live-refresh open Quick-View Modal if its product was edited or removed
+    if (state.activeModalProduct) {
+      const refreshed = findProductById(state.activeModalProduct.id);
+      if (refreshed) {
+        openProductModal(refreshed.id);
+      } else {
+        closeProductModal();
+      }
+    }
   }
 
   function pickNewerStore(a, b) {
@@ -368,7 +394,7 @@
     return tb > ta ? b : a;
   }
 
-  async function loadLiveStoreData() {
+  async function loadLiveStoreData(forceFreshApi = false) {
     if (IS_FILE_MODE) return;
     try {
       let best = null;
@@ -387,16 +413,28 @@
             .catch(() => null)
         ];
 
-        // Also check live GitHub file directly (0-second delay after Staff App GitHub publish, bypasses Pages CDN lag)
         if (IS_GH_PAGES) {
+          // Unlimited direct read from GitHub main branch (no 60 req/hr API rate limit)
           fetches.push(
-            fetch(`https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/contents/data/store-data.json?ref=main`, {
-              headers: { Accept: "application/vnd.github.raw+json" },
+            fetch(`https://raw.githubusercontent.com/${GH_OWNER}/${GH_REPO}/main/data/store-data.json?t=${Date.now()}`, {
               cache: "no-store"
             })
               .then((r) => (r.ok ? r.json() : null))
               .catch(() => null)
           );
+
+          // Also check instant 0-second GitHub Contents API (throttled to avoid hitting 60/hr IP limit)
+          if (forceFreshApi || Date.now() - lastGhApiProbe > 25000) {
+            lastGhApiProbe = Date.now();
+            fetches.push(
+              fetch(`https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/contents/data/store-data.json?ref=main`, {
+                headers: { Accept: "application/vnd.github.raw+json" },
+                cache: "no-store"
+              })
+                .then((r) => (r.ok ? r.json() : null))
+                .catch(() => null)
+            );
+          }
         }
 
         const results = await Promise.all(fetches);
@@ -475,21 +513,36 @@
       return { ok: true };
     }
     if (url === "/api/orders" && options.method === "POST") {
+      const orderEntry = {
+        orderId: body.orderId,
+        items: body.items || [],
+        total: body.total || 0,
+        uid: body.uid || "",
+        ign: body.ign || "",
+        era: body.era || "FF 2026",
+        payment: body.payment || "WhatsApp",
+        note: body.note || "",
+        customerName: current ? current.name : String(body.ign || "Client Invité").trim() || "Client Invité",
+        customerContact: current ? current.identifier : "",
+        status: "En attente",
+        createdAt: new Date().toISOString()
+      };
+      try {
+        const list = JSON.parse(localStorage.getItem(STATIC_ORDERS_KEY) || "[]");
+        const nextOrders = [orderEntry, ...(Array.isArray(list) ? list : [])].slice(0, 200);
+        localStorage.setItem(STATIC_ORDERS_KEY, JSON.stringify(nextOrders));
+      } catch {
+        // Ignore storage error
+      }
       if (current) {
         current.orders = Array.isArray(current.orders) ? current.orders : [];
-        current.orders.unshift({
-          orderId: body.orderId,
-          items: body.items || [],
-          total: body.total || 0,
-          uid: body.uid || "",
-          payment: body.payment || "WhatsApp",
-          status: "En attente",
-          createdAt: new Date().toISOString()
-        });
+        current.orders.unshift(orderEntry);
         if (current.orders.length > 30) current.orders.length = 30;
         writeStaticUsers(users);
+        broadcastSync("orders_updated");
         return { ok: true, user: current };
       }
+      broadcastSync("orders_updated");
       return { ok: true };
     }
     return { ok: true };
@@ -2278,6 +2331,7 @@
           };
           state.reviews = [entry, ...state.reviews].slice(0, 100);
           localStorage.setItem(STORAGE_REVIEWS_KEY, JSON.stringify(state.reviews));
+          broadcastSync("reviews_updated");
           renderReviews();
           commentEl.value = "";
           state.reviewRating = 5;
@@ -2359,16 +2413,46 @@
     };
     document.addEventListener("visibilitychange", refreshOnReturn);
     window.addEventListener("focus", refreshOnReturn);
-    window.addEventListener("storage", (e) => {
-      if (e.key === GH_STORE_OVERRIDE_KEY && e.newValue) {
-        try {
-          applyLiveStoreObject(JSON.parse(e.newValue));
+
+    if (syncChannel) {
+      syncChannel.addEventListener("message", async (e) => {
+        if (!e.data) return;
+        if (e.data.type === "store_updated" && e.data.payload) {
+          applyLiveStoreObject(e.data.payload);
           applyLanguage(state.lang);
-        } catch {
-          // Ignore malformed payload
+        } else if (e.data.type === "store_reset") {
+          if (e.data.payload) {
+            applyLiveStoreObject(e.data.payload);
+          } else {
+            await loadLiveStoreData(true);
+          }
+          applyLanguage(state.lang);
+        } else if (e.data.type === "reviews_updated") {
+          await loadReviews();
+        } else if (e.data.type === "orders_updated" && state.userToken) {
+          await restoreUserSession();
+        }
+      });
+    }
+
+    window.addEventListener("storage", async (e) => {
+      if (e.key === GH_STORE_OVERRIDE_KEY) {
+        if (e.newValue) {
+          try {
+            applyLiveStoreObject(JSON.parse(e.newValue));
+            applyLanguage(state.lang);
+          } catch {
+            // Ignore malformed payload
+          }
+        } else {
+          // Local override was cleared (Reset) — reload live published store
+          await loadLiveStoreData(true);
+          applyLanguage(state.lang);
         }
       } else if (e.key === STORAGE_REVIEWS_KEY) {
         loadReviews();
+      } else if (e.key === STATIC_USERS_KEY && state.userToken) {
+        restoreUserSession();
       }
     });
   }

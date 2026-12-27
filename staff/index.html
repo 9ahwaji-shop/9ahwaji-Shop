@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800&family=Chakra+Petch:wght@600;700&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./staff.css?v=14" />
+  <link rel="stylesheet" href="./staff.css?v=15" />
 </head>
 <body>
   <!-- Staff Login Gate -->
@@ -81,6 +81,7 @@
           <span class="sync-timestamp" id="sync-timestamp">Synchronisé</span>
         </div>
         <div class="topbar-actions">
+          <button type="button" class="sbtn sbtn-outline sbtn-sm" id="force-refresh-btn" title="Synchroniser le catalogue">↻ Sync</button>
           <button type="button" class="sbtn sbtn-outline sbtn-sm" id="copy-store-url-btn">Copier Lien Store</button>
           <button type="button" class="sbtn sbtn-gold sbtn-sm" id="quick-add-product-btn">+ Nouveau Produit</button>
         </div>
@@ -268,7 +269,7 @@
                 <div class="field">
                   <label for="gh-pat-input">Token GitHub (Contents: Read &amp; Write sur 9ahwaji-Shop)</label>
                   <input type="password" id="gh-pat-input" placeholder="github_pat_... ou ghp_..." autocomplete="off" />
-                  <small class="hint"><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer" style="color:var(--gold);text-decoration:underline;">Créer un token GitHub ↗</a></small>
+                  <small class="hint">Dans GitHub : Repository <strong>9ahwaji-Shop</strong> → Permissions → <strong>Contents: Read and write</strong>. <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer" style="color:var(--gold);text-decoration:underline;">Créer un token ↗</a></small>
                 </div>
                 <div class="backup-actions">
                   <button type="submit" class="sbtn sbtn-wa">Connecter GitHub</button>
@@ -473,6 +474,6 @@
   <!-- Toast Container -->
   <div class="toast-container" id="staff-toasts" aria-live="polite"></div>
 
-  <script src="./staff.js?v=14"></script>
+  <script src="./staff.js?v=15"></script>
 </body>
 </html>

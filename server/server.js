@@ -158,6 +158,40 @@ function getStoreData() {
   }
 }
 
+function writeDataJsMirror(store) {
+  const code = [
+    "/**",
+    " * 9ahwaji Store — Catalog & Configuration (Auto-synced from Staff App)",
+    " */",
+    "",
+    `const STORE_CONFIG = ${JSON.stringify(store.config || {}, null, 2)};`,
+    "",
+    `const TRANSLATIONS = ${JSON.stringify(store.translations || {}, null, 2)};`,
+    "",
+    `const FEATURED_SLIDES = ${JSON.stringify(store.featuredSlides || [], null, 2)};`,
+    "",
+    `const DIAMOND_PACKS = ${JSON.stringify(store.diamonds || [], null, 2)};`,
+    "",
+    `const REDEEM_CODES = ${JSON.stringify(store.codes || [], null, 2)};`,
+    "",
+    `const SKINS_AND_MORE = ${JSON.stringify(store.skins || [], null, 2)};`,
+    "",
+    `const FAQS = ${JSON.stringify(store.faqs || [], null, 2)};`,
+    ""
+  ].join("\n");
+  const tmpPath = `${DATA_JS_PATH}.${process.pid}.${Date.now()}.tmp`;
+  try {
+    fs.writeFileSync(tmpPath, code, "utf8");
+    fs.renameSync(tmpPath, DATA_JS_PATH);
+  } catch {
+    try {
+      if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
+    } catch {
+      // Ignore cleanup failure
+    }
+  }
+}
+
 function saveStoreData(payload) {
   const current = getStoreData();
   const next = {
@@ -171,6 +205,7 @@ function saveStoreData(payload) {
     updatedAt: new Date().toISOString()
   };
   atomicWriteJson(STORE_DATA_PATH, next);
+  writeDataJsMirror(next);
   return next;
 }
 
