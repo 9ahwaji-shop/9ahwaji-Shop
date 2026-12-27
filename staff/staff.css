@@ -306,9 +306,11 @@
   gap: 5px;
   padding: 8px 12px;
   overflow-x: auto;
+  scrollbar-width: none;
   background: var(--bg-2);
   border-bottom: 1px solid var(--border);
 }
+.mobile-tabs::-webkit-scrollbar { display: none; }
 
 .panel { display: none; padding: 18px 22px 64px; }
 .panel.active { display: block; }

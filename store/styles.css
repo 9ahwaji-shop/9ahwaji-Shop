@@ -3464,27 +3464,43 @@ html[dir="rtl"] .cart-drawer {
 
 @media (max-width: 560px) {
   .container {
-    width: calc(100% - 24px);
+    width: calc(100% - 20px);
   }
   .nav-inner {
-    height: 58px;
+    height: 56px;
+    gap: 5px;
+  }
+  .brand {
     gap: 6px;
+    min-width: 0;
   }
   .brand-mark {
-    width: 34px;
-    height: 34px;
+    width: 30px;
+    height: 30px;
   }
   .brand-name {
-    font-size: 0.92rem;
+    font-size: 0.8rem;
+    letter-spacing: 0.02em;
+  }
+  .nav-actions {
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .lang-switcher {
+    padding: 2px;
+    gap: 1px;
   }
   .lang-btn {
-    padding: 4px 5px;
-    font-size: 0.64rem;
+    padding: 4px 4px;
+    font-size: 0.62rem;
   }
   .cart-trigger,
   .mobile-menu-btn {
-    width: 36px;
-    height: 36px;
+    width: 32px;
+    height: 32px;
+  }
+  .mobile-menu-btn {
+    padding: 0 7px;
   }
   .hero {
     padding: 26px 0 30px;
