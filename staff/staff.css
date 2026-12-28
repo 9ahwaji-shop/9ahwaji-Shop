@@ -111,7 +111,47 @@
   letter-spacing: 0.04em;
 }
 .login-card h1 span { color: var(--gold); }
-.login-card p { margin: 0 0 20px; font-size: 0.85rem; color: var(--muted); }
+.login-card p { margin: 0 0 16px; font-size: 0.85rem; color: var(--muted); }
+.role-selector {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  margin-bottom: 14px;
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xs);
+}
+.role-opt {
+  padding: 9px 10px;
+  border-radius: 3px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  transition: background var(--transition), color var(--transition), border-color var(--transition);
+}
+.role-opt:hover { color: var(--text); }
+.role-opt.active {
+  background: var(--surface-2);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+.role-opt[data-login-role="owner"].active {
+  background: var(--gold-soft);
+  border-color: var(--gold-border);
+  color: var(--gold);
+}
+.login-security-note {
+  margin-top: 12px;
+  font-family: var(--font-mono);
+  font-size: 0.67rem;
+  color: var(--dim);
+  line-height: 1.45;
+}
 .login-form { text-align: start; display: flex; flex-direction: column; gap: 13px; }
 .login-error {
   color: #fca5a5;
@@ -268,12 +308,69 @@
   border-bottom: 1px solid var(--border);
   flex-wrap: wrap;
 }
+.topbar-left {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.topbar-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
 .topbar-left h2 {
   margin: 0;
   font-family: var(--font-display);
   font-size: 1.24rem;
   letter-spacing: 0.02em;
 }
+.role-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: 0.67rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text);
+}
+.role-badge.role-owner {
+  background: var(--gold-soft);
+  border-color: var(--gold-border);
+  color: var(--gold);
+}
+.role-badge.role-admin {
+  background: rgba(56, 189, 248, 0.1);
+  border-color: rgba(56, 189, 248, 0.35);
+  color: #7dd3fc;
+}
+.audit-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 360px;
+  overflow-y: auto;
+}
+.audit-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: var(--radius-xs);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  font-size: 0.78rem;
+}
+.audit-row-main { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.audit-row-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.audit-row-time { font-family: var(--font-mono); font-size: 0.67rem; color: var(--dim); white-space: nowrap; }
 .sync-timestamp {
   font-family: var(--font-mono);
   font-size: 0.7rem;

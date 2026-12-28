@@ -9,12 +9,10 @@
   const GH_REPO = IS_GH_PAGES ? window.location.pathname.split("/").filter(Boolean)[0] || "9ahwaji-Shop" : "9ahwaji-Shop";
   const TOKEN_KEY = "9ahwaji_staff_token_v1";
   const GH_PAT_KEY = "9ahwaji_gh_pat_v1";
-  const GH_PW_HASH_KEY = "9ahwaji_gh_pw_hash_v1";
   const GH_STORE_OVERRIDE_KEY = "9ahwaji_gh_store_override_v1";
   const STATIC_REVIEWS_KEY = "9ahwaji_store_reviews_v1";
   const STATIC_USERS_KEY = "9ahwaji_static_users_v1";
   const STATIC_ORDERS_KEY = "9ahwaji_static_orders_v1";
-  const DEFAULT_PW_SHA256 = "e8e7512be61c18d74ef25e7534f30a79e94c532d64694c2111734a27004cc73b";
   const CLOUD_IMG_PLACEHOLDER =
     "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Crect fill='%2311131A' width='64' height='64'/%3E%3C/svg%3E";
   let ghStoreSha = "";
@@ -23,7 +21,19 @@
   let activeUploadPromise = null;
   let modalSessionId = 0;
   let saveQueue = Promise.resolve();
+  let failedLoginAttempts = 0;
+  let loginLockoutUntil = 0;
+  let idleCheckTimer = null;
   const syncChannel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("9ahwaji_live_sync") : null;
+
+  if (IS_CLOUD_LIVE) {
+    try {
+      localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem("9ahwaji_gh_pw_hash_v1");
+    } catch {
+      // Ignore storage errors
+    }
+  }
 
   function broadcastSync(type, payload = null) {
     if (!syncChannel) return;
@@ -66,17 +76,25 @@
   }
 
   const state = {
-    token: localStorage.getItem(TOKEN_KEY) || "",
+    token: IS_CLOUD_LIVE ? (sessionStorage.getItem(TOKEN_KEY) || "") : (localStorage.getItem(TOKEN_KEY) || ""),
+    role: IS_CLOUD_LIVE ? (window.FirebaseLive.getStaffRole() || "") : "owner",
+    loginRole: "admin",
     data: null,
     assets: [],
     users: [],
     orders: [],
     reviews: [],
+    auditLogs: [],
     activeTab: "products",
     catFilter: "all",
     search: "",
     editLang: "en"
   };
+
+  function isOwner() {
+    if (!IS_CLOUD_LIVE) return true;
+    return state.role === "owner" && window.FirebaseLive.isOwnerSession();
+  }
 
   const TEXT_FIELD_GROUPS = [
     {
@@ -348,14 +366,6 @@
     return new TextDecoder("utf-8").decode(bytes);
   }
 
-  async function sha256Hex(str) {
-    const data = new TextEncoder().encode(String(str || ""));
-    const hashBuf = await crypto.subtle.digest("SHA-256", data);
-    return Array.from(new Uint8Array(hashBuf))
-      .map((b) => b.toString(16).padStart(2, "0"))
-      .join("");
-  }
-
   function getGhPat() {
     return (localStorage.getItem(GH_PAT_KEY) || "").trim();
   }
@@ -390,41 +400,33 @@
   async function ghApi(url, options = {}) {
     const method = (options.method || "GET").toUpperCase();
     const body = options.body ? JSON.parse(options.body) : {};
-    const expectedHash = localStorage.getItem(GH_PW_HASH_KEY) || DEFAULT_PW_SHA256;
 
     if (url === "/api/auth/login" && method === "POST") {
-      if (IS_CLOUD_LIVE) {
-        await window.FirebaseLive.signInStaff(body.password);
-        return { ok: true, token: "fb_staff_session" };
+      if (!IS_CLOUD_LIVE) {
+        throw new Error("Service d'authentification sécurisée indisponible.");
       }
-      const pw = String(body.password || "").trim();
-      const candidateHash = await sha256Hex(pw);
-      if (candidateHash !== expectedHash) {
-        throw new Error("Mot de passe incorrect");
-      }
-      return { ok: true, token: `gh_staff_${expectedHash.slice(0, 24)}` };
+      const sess = await window.FirebaseLive.signInStaff(body.password, body.role || "admin");
+      return { ok: true, token: `fb_${sess.role}_session`, role: sess.role };
     }
 
     if (url === "/api/auth/check") {
-      if (IS_CLOUD_LIVE) {
-        const authenticated = await window.FirebaseLive.checkStaffAuth();
-        return { authenticated };
-      }
-      return { authenticated: state.token === `gh_staff_${expectedHash.slice(0, 24)}` };
+      if (!IS_CLOUD_LIVE) return { authenticated: false, role: "" };
+      const authenticated = await window.FirebaseLive.checkStaffAuth();
+      return { authenticated, role: authenticated ? window.FirebaseLive.getStaffRole() : "" };
     }
 
     if (url === "/api/auth/password" && method === "POST") {
-      if (IS_CLOUD_LIVE) {
-        await window.FirebaseLive.changeStaffPassword(body.currentPassword, body.newPassword);
-        return { ok: true, token: "fb_staff_session" };
+      if (!IS_CLOUD_LIVE) {
+        throw new Error("Service d'authentification sécurisée indisponible.");
       }
-      const oldHash = await sha256Hex(String(body.currentPassword || "").trim());
-      if (oldHash !== expectedHash) throw new Error("Mot de passe actuel incorrect");
-      const nextPw = String(body.newPassword || "").trim();
-      if (nextPw.length < 4) throw new Error("Le nouveau mot de passe doit contenir au moins 4 caractères");
-      const newHash = await sha256Hex(nextPw);
-      localStorage.setItem(GH_PW_HASH_KEY, newHash);
-      return { ok: true, token: `gh_staff_${newHash.slice(0, 24)}` };
+      await window.FirebaseLive.changeStaffPassword(body.currentPassword, body.newPassword);
+      return { ok: true, token: "fb_owner_session", role: "owner" };
+    }
+
+    if (url === "/api/staff/audit" && method === "GET") {
+      if (!IS_CLOUD_LIVE || !isOwner()) return { logs: [] };
+      const logs = await window.FirebaseLive.listAuditLogs();
+      return { logs };
     }
 
     if (url === "/api/store" && method === "GET") {
@@ -496,11 +498,14 @@
     }
 
     if (url === "/api/store" && (method === "PUT" || method === "POST")) {
-      const updated = { ...body, updatedAt: new Date().toISOString() };
+      const storePayload = body && body.__wrapped ? body.data : body;
+      const scope = body && body.__wrapped ? body.scope : "products";
+      const auditMeta = body && body.__wrapped ? body.auditMeta : null;
+      const updated = { ...storePayload, updatedAt: new Date().toISOString() };
       const pat = getGhPat();
 
       if (IS_CLOUD_LIVE) {
-        const saved = await window.FirebaseLive.saveCatalog(updated);
+        const saved = await window.FirebaseLive.saveCatalog(updated, scope, auditMeta);
         try {
           localStorage.setItem(GH_STORE_OVERRIDE_KEY, JSON.stringify(saved));
         } catch {
@@ -624,7 +629,14 @@
       });
       if (!fresh) throw new Error("Impossible de recharger le catalogue live.");
       if (IS_CLOUD_LIVE) {
-        fresh = await window.FirebaseLive.saveCatalog(fresh);
+        if (!isOwner()) {
+          throw new Error("Accès refusé : seul 9ahwaji (Owner) peut réinitialiser le catalogue.");
+        }
+        fresh = await window.FirebaseLive.saveCatalog(fresh, "full", {
+          action: "reset_catalog",
+          target: "Catalogue Complet",
+          details: "Réinitialisation complète par 9ahwaji Owner"
+        });
       }
       broadcastSync("store_reset", fresh);
       return { ok: true, data: fresh };
@@ -858,11 +870,17 @@
     return json;
   }
 
-  async function persistStore(successMsg = "Modifications publiées sur le Store ✓") {
+  async function persistStore(successMsg = "Modifications publiées sur le Store ✓", scope = "products", auditMeta = null) {
+    if (scope !== "products" && !isOwner()) {
+      throw new Error("Accès refusé : permission réservée à 9ahwaji (Owner).");
+    }
     const run = async () => {
+      const payload = IS_CLOUD_LIVE
+        ? { __wrapped: true, data: state.data, scope, auditMeta }
+        : state.data;
       const res = await api("/api/store", {
         method: "PUT",
-        body: JSON.stringify(state.data)
+        body: JSON.stringify(payload)
       });
       if (res.updatedAt) {
         state.data.updatedAt = res.updatedAt;
@@ -907,10 +925,12 @@
       document.querySelectorAll('a[href="../"]').forEach((a) => a.setAttribute("href", "../index.html"));
       return;
     }
-    if (state.token) {
+    if (state.token || (IS_CLOUD_LIVE && window.FirebaseLive.getStaffRole())) {
       try {
         const chk = await api("/api/auth/check");
         if (chk.authenticated) {
+          if (chk.role) state.role = chk.role;
+          if (!state.token) state.token = `fb_${state.role || "admin"}_session`;
           await enterApp();
           return;
         }
@@ -922,13 +942,18 @@
   }
 
   function showLogin() {
+    if (idleCheckTimer) {
+      clearInterval(idleCheckTimer);
+      idleCheckTimer = null;
+    }
     document.getElementById("login-screen").classList.remove("hidden");
     document.getElementById("app-shell").classList.add("hidden");
   }
 
-  function logout() {
+  function logout(reasonMsg = "") {
     if (IS_CLOUD_LIVE) {
       window.FirebaseLive.signOutStaff();
+      sessionStorage.removeItem(TOKEN_KEY);
     } else if (state.token && !IS_GH_PAGES) {
       fetch("/api/auth/logout", {
         method: "POST",
@@ -936,13 +961,46 @@
       }).catch(() => {});
     }
     state.token = "";
+    state.role = "";
+    state.auditLogs = [];
     localStorage.removeItem(TOKEN_KEY);
     showLogin();
+    if (reasonMsg) toast(reasonMsg, true);
+  }
+
+  function applyRolePermissions() {
+    const owner = isOwner();
+    const roleBadge = document.getElementById("topbar-role-badge");
+    if (roleBadge) {
+      roleBadge.textContent = owner ? "OWNER • 9AHWAJI" : "ADMIN • PRODUITS";
+      roleBadge.classList.toggle("role-owner", owner);
+      roleBadge.classList.toggle("role-admin", !owner);
+    }
+    document.querySelectorAll("[data-owner-only]").forEach((el) => {
+      el.classList.toggle("hidden", !owner);
+    });
+    if (!owner && (state.activeTab === "texts" || state.activeTab === "settings")) {
+      switchTab("products");
+    }
+  }
+
+  function startIdleWatcher() {
+    if (!IS_CLOUD_LIVE) return;
+    if (idleCheckTimer) clearInterval(idleCheckTimer);
+    idleCheckTimer = setInterval(async () => {
+      if (!state.token) return;
+      const ok = await window.FirebaseLive.checkStaffAuth();
+      if (!ok) {
+        logout("Session verrouillée automatiquement après inactivité.");
+      }
+    }, 60000);
   }
 
   async function enterApp() {
     document.getElementById("login-screen").classList.add("hidden");
     document.getElementById("app-shell").classList.remove("hidden");
+    applyRolePermissions();
+    startIdleWatcher();
     try {
       await loadAllData();
     } catch (err) {
@@ -951,18 +1009,20 @@
   }
 
   async function loadAllData() {
-    const [store, assetsRes, usersRes, ordersRes, reviewsRes] = await Promise.all([
+    const [store, assetsRes, usersRes, ordersRes, reviewsRes, auditRes] = await Promise.all([
       api("/api/store"),
       api("/api/assets"),
       api("/api/staff/users").catch(() => ({ users: [] })),
       api("/api/staff/orders").catch(() => ({ orders: [] })),
-      api("/api/staff/reviews").catch(() => ({ reviews: [] }))
+      api("/api/staff/reviews").catch(() => ({ reviews: [] })),
+      isOwner() ? api("/api/staff/audit").catch(() => ({ logs: [] })) : Promise.resolve({ logs: [] })
     ]);
     state.data = store;
     state.assets = assetsRes.assets || [];
     state.users = usersRes.users || [];
     state.orders = ordersRes.orders || [];
     state.reviews = reviewsRes.reviews || [];
+    state.auditLogs = auditRes.logs || [];
     updateSyncTimestamp();
     renderAll();
   }
@@ -1044,12 +1104,51 @@
   // Render Everything
   // =========================================================================
   function renderAll() {
+    applyRolePermissions();
     renderStats();
     renderProducts();
     renderOrders();
-    renderTextEditor();
+    if (isOwner()) {
+      renderTextEditor();
+      renderAuditLogs();
+    }
     renderReviewsAndFaqs();
     renderSettings();
+  }
+
+  function renderAuditLogs() {
+    const list = document.getElementById("staff-audit-list");
+    if (!list) return;
+    if (!isOwner()) {
+      list.innerHTML = "";
+      return;
+    }
+    const logs = Array.isArray(state.auditLogs) ? state.auditLogs : [];
+    if (!logs.length) {
+      list.innerHTML = `<div class="mini-editor-card" style="color:var(--muted);text-align:center;">Aucune activité enregistrée pour le moment.</div>`;
+      return;
+    }
+    list.innerHTML = logs
+      .map((l) => {
+        const isOwn = l.actorRole === "owner";
+        const when = l.createdAt
+          ? new Date(l.createdAt).toLocaleString([], { dateStyle: "short", timeStyle: "medium" })
+          : "";
+        return `
+        <div class="audit-row">
+          <div class="audit-row-main">
+            <div class="audit-row-top">
+              <span class="tag-mini ${isOwn ? "tag-gold" : "tag-cyan"}">${isOwn ? "OWNER" : "ADMIN"}</span>
+              <strong>${escapeHtml(l.action || "action")}</strong>
+              ${l.target ? `<span class="tag-mini">${escapeHtml(l.target)}</span>` : ""}
+            </div>
+            ${l.details ? `<span class="prod-sub">${escapeHtml(l.details)}</span>` : ""}
+          </div>
+          <span class="audit-row-time">${escapeHtml(when)}</span>
+        </div>
+      `;
+      })
+      .join("");
   }
 
   function renderOrders() {
@@ -1097,7 +1196,7 @@
           <div class="order-card-actions">
             <div class="row-actions">
               <button type="button" class="icon-btn" data-copy-uid="${escapeHtml(o.uid || "")}">Copier UID</button>
-              <button type="button" class="icon-btn danger" data-del-order="${escapeHtml(o.orderId)}" data-order-doc-id="${escapeHtml(o._docId || "")}">Supprimer</button>
+              ${isOwner() ? `<button type="button" class="icon-btn danger" data-del-order="${escapeHtml(o.orderId)}" data-order-doc-id="${escapeHtml(o._docId || "")}">Supprimer</button>` : ""}
             </div>
             <select class="order-status-select ${stClass}" data-order-status="${escapeHtml(o.orderId)}" data-order-doc-id="${escapeHtml(o._docId || "")}" aria-label="Statut commande">
               <option value="En attente" ${st === "En attente" ? "selected" : ""}>En attente</option>
@@ -1203,7 +1302,7 @@
             <button type="button" class="icon-btn ${featured ? "active-star" : ""}" data-toggle-star="${escapeHtml(item.id)}" data-bucket="${bucket}" title="Spotlight Carousel">★</button>
             <button type="button" class="icon-btn" data-toggle-hide="${escapeHtml(item.id)}" data-bucket="${bucket}" title="${item.hidden ? "Afficher" : "Masquer"}">${item.hidden ? "Afficher" : "Masquer"}</button>
             <button type="button" class="icon-btn" data-edit-prod="${escapeHtml(item.id)}" data-bucket="${bucket}">Modifier</button>
-            <button type="button" class="icon-btn danger" data-del-prod="${escapeHtml(item.id)}" data-bucket="${bucket}" title="Supprimer">×</button>
+            ${isOwner() ? `<button type="button" class="icon-btn danger" data-del-prod="${escapeHtml(item.id)}" data-bucket="${bucket}" title="Supprimer">×</button>` : ""}
           </div>
         </div>
       `;
@@ -1260,7 +1359,7 @@
           <div class="mini-editor-card">
             <div class="mini-editor-head">
               <strong>${escapeHtml(r.name)} (${Number(r.rating) || 5}★)</strong>
-              <button type="button" class="icon-btn danger" data-del-review="${escapeHtml(r.id)}">Supprimer</button>
+              ${isOwner() ? `<button type="button" class="icon-btn danger" data-del-review="${escapeHtml(r.id)}">Supprimer</button>` : ""}
             </div>
             <div class="prod-sub">${escapeHtml(r.comment)}</div>
             ${r.item ? `<div class="prod-sub" style="margin-top:4px;color:var(--gold);">${escapeHtml(r.item)}</div>` : ""}
@@ -1350,14 +1449,16 @@
 
       if (IS_CLOUD_LIVE) {
         if (ghStatus) {
-          ghStatus.textContent = `Cloud Live Firebase Actif ✓ — Toutes vos modifications (prix, produits, photos, textes) sont publiées instantanément pour TOUS les visiteurs sur le Store et le Portfolio.`;
+          ghStatus.textContent = `Cloud Live Firebase Actif ✓ — Sécurité RBAC serveur : Admins limités aux produits/prix/photos/commandes ; Paramètres, WhatsApp, Textes & Audit réservés à 9ahwaji Owner.`;
         }
         if (banner) {
           banner.classList.remove("hidden");
           banner.classList.add("is-connected");
         }
         if (bannerText) {
-          bannerText.textContent = `Cloud Live Actif (Firebase) ✓ — Chaque modification & photo s'applique immédiatement à TOUS les clients (Store & Portfolio).`;
+          bannerText.textContent = isOwner()
+            ? `Session 9ahwaji Owner Active ✓ — Accès Complet (Produits, Photos, Paramètres, Sécurité & Journal d'Audit).`
+            : `Session Admin Active ✓ — Modifications Produits, Prix, Photos & Commandes en direct (Paramètres & WhatsApp verrouillés par 9ahwaji).`;
         }
         if (bannerBtn) bannerBtn.classList.add("hidden");
       } else {
@@ -1595,7 +1696,15 @@
       submitBtn.textContent = "Publication...";
     }
     try {
-      await persistStore(existingId ? `"${name}" mis à jour partout ✓` : `"${name}" ajouté au Store ✓`);
+      await persistStore(
+        existingId ? `"${name}" mis à jour partout ✓` : `"${name}" ajouté au Store ✓`,
+        "products",
+        {
+          action: existingId ? "edit_product" : "add_product",
+          target: name,
+          details: `Prix: ${price} ${state.data.config.currency || "DT"} | Image: ${image.slice(0, 48)}`
+        }
+      );
       closeProductModal();
       renderStats();
       renderProducts();
@@ -1613,12 +1722,16 @@
   // Tab Switching & Events
   // =========================================================================
   function switchTab(tab) {
+    if (!isOwner() && (tab === "texts" || tab === "settings")) {
+      toast("Accès réservé à 9ahwaji (Owner).", true);
+      tab = "products";
+    }
     state.activeTab = tab;
     const titles = {
       products: "Produits & Prix",
       orders: "Commandes, Avis & Clients",
       texts: "Textes & FAQ",
-      settings: "Paramètres & Sync GitHub"
+      settings: "Paramètres & Sécurité"
     };
     document.getElementById("topbar-title").textContent = titles[tab] || "Staff App";
 
@@ -1628,6 +1741,15 @@
     document.querySelectorAll(".panel").forEach((p) => {
       p.classList.toggle("active", p.id === `panel-${tab}`);
     });
+
+    if (tab === "settings" && state.token && isOwner()) {
+      api("/api/staff/audit")
+        .then((res) => {
+          state.auditLogs = res.logs || [];
+          renderAuditLogs();
+        })
+        .catch(() => {});
+    }
 
     if (tab === "orders" && state.token) {
       Promise.all([
@@ -1645,28 +1767,100 @@
   }
 
   function bindEvents() {
-    // Login
+    // Track activity to keep session alive while actively working
+    if (IS_CLOUD_LIVE) {
+      let lastTouch = 0;
+      const bumpActivity = () => {
+        if (!state.token || Date.now() - lastTouch < 15000) return;
+        lastTouch = Date.now();
+        window.FirebaseLive.touchSession();
+      };
+      document.addEventListener("pointerdown", bumpActivity, { passive: true });
+      document.addEventListener("keydown", bumpActivity, { passive: true });
+    }
+
+    // Login Role Selector (Admin vs 9ahwaji Owner)
+    const roleSelector = document.getElementById("login-role-selector");
+    if (roleSelector) {
+      roleSelector.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-login-role]");
+        if (!btn) return;
+        state.loginRole = btn.dataset.loginRole === "owner" ? "owner" : "admin";
+        roleSelector.querySelectorAll("[data-login-role]").forEach((b) => {
+          const active = b.dataset.loginRole === state.loginRole;
+          b.classList.toggle("active", active);
+          b.setAttribute("aria-selected", String(active));
+        });
+        const lbl = document.getElementById("login-label");
+        const sub = document.getElementById("login-subtitle");
+        if (lbl) lbl.textContent = state.loginRole === "owner" ? "Mot de passe 9ahwaji (Owner)" : "Mot de passe Admin";
+        if (sub) {
+          sub.textContent =
+            state.loginRole === "owner"
+              ? "Accès Propriétaire 9ahwaji : Contrôle Total, Paramètres, Sécurité & Audit."
+              : "Accès Admin : gérer les produits, prix, photos et commandes.";
+        }
+        const errEl = document.getElementById("login-error");
+        if (errEl) errEl.textContent = "";
+        const pwEl = document.getElementById("login-password");
+        if (pwEl) pwEl.focus();
+      });
+    }
+
+    // Login with brute-force cooldown guard
     document.getElementById("login-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       const pwEl = document.getElementById("login-password");
       const errEl = document.getElementById("login-error");
+      const submitBtn = document.getElementById("login-submit-btn");
       errEl.textContent = "";
+
+      const now = Date.now();
+      if (loginLockoutUntil > now) {
+        const secs = Math.ceil((loginLockoutUntil - now) / 1000);
+        errEl.textContent = `Trop de tentatives échouées. Patientez ${secs}s.`;
+        return;
+      }
+
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Vérification...";
+      }
       try {
         const res = await api("/api/auth/login", {
           method: "POST",
-          body: JSON.stringify({ password: pwEl.value })
+          body: JSON.stringify({ password: pwEl.value, role: state.loginRole })
         });
+        failedLoginAttempts = 0;
+        loginLockoutUntil = 0;
         state.token = res.token;
-        localStorage.setItem(TOKEN_KEY, res.token);
+        state.role = res.role || state.loginRole;
+        if (IS_CLOUD_LIVE) {
+          sessionStorage.setItem(TOKEN_KEY, res.token);
+        } else {
+          localStorage.setItem(TOKEN_KEY, res.token);
+        }
         pwEl.value = "";
         await enterApp();
-        toast("Bienvenue dans 9ahwaji Staff App ✓");
+        toast(isOwner() ? "Bienvenue 9ahwaji (Owner) ✓" : "Connexion Admin réussie ✓");
       } catch (err) {
-        errEl.textContent = err.message;
+        failedLoginAttempts += 1;
+        if (failedLoginAttempts >= 5) {
+          loginLockoutUntil = Date.now() + 60000;
+          failedLoginAttempts = 0;
+          errEl.textContent = "Trop de tentatives. Verrouillé 60 secondes par sécurité.";
+        } else {
+          errEl.textContent = err.message;
+        }
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = "Se connecter";
+        }
       }
     });
 
-    document.getElementById("logout-btn").addEventListener("click", logout);
+    document.getElementById("logout-btn").addEventListener("click", () => logout());
 
     // Navigation Tabs
     document.querySelectorAll(".nav-tab").forEach((btn) => {
@@ -1731,7 +1925,11 @@
         if (target.oldPrice && Number(target.oldPrice) <= val) delete target.oldPrice;
         if (isProductFeatured(id)) setProductFeatured(target, true);
         try {
-          await persistStore(`Prix de "${target.name}" → ${val} ${state.data.config.currency} ✓`);
+          await persistStore(`Prix de "${target.name}" → ${val} ${state.data.config.currency} ✓`, "products", {
+            action: "quick_price",
+            target: target.name,
+            details: `Nouveau prix: ${val} ${state.data.config.currency}`
+          });
           renderProducts();
         } catch (err) {
           toast(err.message, true);
@@ -1748,7 +1946,11 @@
         const next = !isProductFeatured(id);
         setProductFeatured(target, next);
         try {
-          await persistStore(next ? `"${target.name}" ajouté au Spotlight ✓` : `"${target.name}" retiré du Spotlight`);
+          await persistStore(next ? `"${target.name}" ajouté au Spotlight ✓` : `"${target.name}" retiré du Spotlight`, "products", {
+            action: "toggle_spotlight",
+            target: target.name,
+            details: next ? "Ajouté au Spotlight" : "Retiré du Spotlight"
+          });
           renderStats();
           renderProducts();
         } catch (err) {
@@ -1766,7 +1968,11 @@
         target.hidden = !target.hidden;
         if (target.hidden) setProductFeatured(target, false);
         try {
-          await persistStore(target.hidden ? `"${target.name}" masqué du Store` : `"${target.name}" visible sur le Store ✓`);
+          await persistStore(target.hidden ? `"${target.name}" masqué du Store` : `"${target.name}" visible sur le Store ✓`, "products", {
+            action: "toggle_visibility",
+            target: target.name,
+            details: target.hidden ? "Masqué" : "Visible"
+          });
           renderStats();
           renderProducts();
         } catch (err) {
@@ -1783,6 +1989,7 @@
 
       const delBtn = e.target.closest("[data-del-prod]");
       if (delBtn) {
+        if (!isOwner()) return toast("Suppression réservée à 9ahwaji (Owner).", true);
         const id = delBtn.dataset.delProd;
         const bucket = delBtn.dataset.bucket;
         const target = (state.data[bucket] || []).find((p) => p.id === id);
@@ -1791,7 +1998,11 @@
         state.data[bucket] = (state.data[bucket] || []).filter((p) => p.id !== id);
         setProductFeatured(target, false);
         try {
-          await persistStore(`"${target.name}" supprimé ✓`);
+          await persistStore(`"${target.name}" supprimé ✓`, "products", {
+            action: "delete_product",
+            target: target.name,
+            details: "Produit supprimé par Owner"
+          });
           renderStats();
           renderProducts();
         } catch (err) {
@@ -1925,7 +2136,11 @@
     document.getElementById("save-texts-btn").addEventListener("click", async () => {
       collectCurrentTextsIntoState();
       try {
-        await persistStore(`Textes (${state.editLang.toUpperCase()}) publiés sur le Store ✓`);
+        await persistStore(`Textes (${state.editLang.toUpperCase()}) publiés sur le Store ✓`, "settings", {
+          action: "update_texts",
+          target: `Langue ${state.editLang.toUpperCase()}`,
+          details: "Mise à jour textes du Store"
+        });
       } catch (err) {
         toast(err.message, true);
       }
@@ -2071,11 +2286,31 @@
     document.getElementById("save-reviews-btn").addEventListener("click", async () => {
       collectReviewsAndFaqsIntoState();
       try {
-        await persistStore("FAQ publiée sur le Store ✓");
+        await persistStore("FAQ publiée sur le Store ✓", "settings", {
+          action: "update_faq",
+          target: "FAQ Store",
+          details: `${(state.data.faqs || []).length} questions publiées`
+        });
       } catch (err) {
         toast(err.message, true);
       }
     });
+
+    // Audit Logs Refresh (Owner Only)
+    const refAuditBtn = document.getElementById("refresh-audit-btn");
+    if (refAuditBtn) {
+      refAuditBtn.addEventListener("click", async () => {
+        if (!isOwner()) return;
+        try {
+          const res = await api("/api/staff/audit");
+          state.auditLogs = res.logs || [];
+          renderAuditLogs();
+          toast("Journal d'audit actualisé ✓");
+        } catch (err) {
+          toast(err.message, true);
+        }
+      });
+    }
 
     // Settings Form
     document.getElementById("settings-form").addEventListener("submit", async (e) => {
@@ -2113,7 +2348,11 @@
       }
 
       try {
-        await persistStore("Paramètres du Store enregistrés et appliqués partout ✓");
+        await persistStore("Paramètres du Store enregistrés et appliqués partout ✓", "settings", {
+          action: "update_config",
+          target: brandName,
+          details: `WhatsApp: ${waDisp} | Devise: ${currency}`
+        });
         renderProducts();
         renderTextEditor();
         renderReviewsAndFaqs();
@@ -2138,7 +2377,11 @@
           facebookUrl: document.getElementById("pf-cfg-fb").value.trim()
         };
         try {
-          await persistStore("Portfolio & Réseaux Sociaux publiés ✓");
+          await persistStore("Portfolio & Réseaux Sociaux publiés ✓", "settings", {
+            action: "update_socials",
+            target: "Portfolio & Réseaux",
+            details: "Liens sociaux mis à jour"
+          });
           renderSettings();
         } catch (err) {
           toast(err.message, true);
@@ -2146,9 +2389,10 @@
       });
     }
 
-    // Password Change
+    // Password Change (Owner Only)
     document.getElementById("password-form").addEventListener("submit", async (e) => {
       e.preventDefault();
+      if (!isOwner()) return toast("Réservé à 9ahwaji (Owner).", true);
       const currentPassword = document.getElementById("pw-current").value;
       const newPassword = document.getElementById("pw-new").value;
       try {
@@ -2158,11 +2402,15 @@
         });
         if (res.token) {
           state.token = res.token;
-          localStorage.setItem(TOKEN_KEY, res.token);
+          if (IS_CLOUD_LIVE) {
+            sessionStorage.setItem(TOKEN_KEY, res.token);
+          } else {
+            localStorage.setItem(TOKEN_KEY, res.token);
+          }
         }
         document.getElementById("pw-current").value = "";
         document.getElementById("pw-new").value = "";
-        toast("Mot de passe Staff mis à jour ✓");
+        toast("Mot de passe Owner mis à jour ✓");
       } catch (err) {
         toast(err.message, true);
       }

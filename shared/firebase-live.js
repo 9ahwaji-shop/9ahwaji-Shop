@@ -1,14 +1,19 @@
 /**
- * 9ahwaji Store — Lightweight Firebase Auth & Cloud Firestore Live Client
- * Zero external SDK bloat (~6 KB), works synchronously across Storefront, Staff App & Portfolio.
+ * 9ahwaji Store — Hardened Firebase Auth & Cloud Firestore Live Client (2-Tier RBAC + Audit Log)
+ * Zero external SDK bloat, strict server-side Owner vs Admin split (catalog/settings vs catalog/products).
  * Project: kahwaji-store-live (eur3)
  */
 (() => {
   const FB_API_KEY = "AIzaSyBvPYNqiO2AXyr543xhpOdMTyzxOej3ivg";
   const FB_PROJECT_ID = "kahwaji-store-live";
-  const STAFF_EMAIL = "staff@9ahwajistore.tn";
-  const SESSION_KEY = "9ahwaji_fb_staff_session_v1";
+  const ROLE_EMAILS = {
+    admin: "staff@9ahwajistore.tn",
+    owner: "owner@9ahwajistore.tn"
+  };
+  const SESSION_KEY = "9ahwaji_fb_session_v2";
+  const LEGACY_SESSION_KEY = "9ahwaji_fb_staff_session_v1";
   const IMG_CACHE_PREFIX = "9ahwaji_fs_img_";
+  const IDLE_TIMEOUT_MS = 30 * 60 * 1000; // Auto-lock after 30 min inactivity
 
   const FS_BASE = `https://firestore.googleapis.com/v1/projects/${FB_PROJECT_ID}/databases/(default)/documents`;
   const AUTH_BASE = "https://identitytoolkit.googleapis.com/v1";
@@ -16,6 +21,13 @@
 
   const memImgCache = new Map();
   const pendingImgLoads = new Map();
+
+  // Scrub any legacy persistent localStorage token from v18
+  try {
+    localStorage.removeItem(LEGACY_SESSION_KEY);
+  } catch {
+    // Ignore
+  }
 
   // ---- Firestore Value Converters ----
   function toFsVal(v) {
@@ -70,31 +82,67 @@
     return { fields };
   }
 
-  // ---- Staff Auth Session Management ----
+  // ---- Ephemeral Session Management (sessionStorage + 30-min Idle Lock) ----
   function readSession() {
     try {
-      const raw = localStorage.getItem(SESSION_KEY);
-      return raw ? JSON.parse(raw) : null;
+      const raw = sessionStorage.getItem(SESSION_KEY);
+      if (!raw) return null;
+      const sess = JSON.parse(raw);
+      if (!sess || !sess.refreshToken || (sess.role !== "owner" && sess.role !== "admin")) {
+        sessionStorage.removeItem(SESSION_KEY);
+        return null;
+      }
+      if (sess.lastActiveAt && Date.now() - sess.lastActiveAt > IDLE_TIMEOUT_MS) {
+        sessionStorage.removeItem(SESSION_KEY);
+        return null;
+      }
+      return sess;
     } catch {
       return null;
     }
   }
 
   function writeSession(sess) {
-    if (!sess) {
-      localStorage.removeItem(SESSION_KEY);
-      return;
+    try {
+      localStorage.removeItem(LEGACY_SESSION_KEY);
+      if (!sess) {
+        sessionStorage.removeItem(SESSION_KEY);
+        return;
+      }
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify(sess));
+    } catch {
+      // Ignore storage error
     }
-    localStorage.setItem(SESSION_KEY, JSON.stringify(sess));
   }
 
-  async function signInStaff(password) {
+  function touchSession() {
+    const sess = readSession();
+    if (!sess) return;
+    sess.lastActiveAt = Date.now();
+    writeSession(sess);
+  }
+
+  function getStaffRole() {
+    const sess = readSession();
+    return sess ? sess.role : "";
+  }
+
+  function isOwnerSession() {
+    return getStaffRole() === "owner";
+  }
+
+  async function signInStaff(password, role = "admin") {
+    const targetRole = role === "owner" ? "owner" : "admin";
+    const email = ROLE_EMAILS[targetRole];
+    const cleanPw = String(password || "").trim();
+    if (!cleanPw) throw new Error("Mot de passe requis.");
+
     const res = await fetch(`${AUTH_BASE}/accounts:signInWithPassword?key=${FB_API_KEY}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        email: STAFF_EMAIL,
-        password: String(password || "").trim(),
+        email,
+        password: cleanPw,
         returnSecureToken: true
       })
     });
@@ -102,10 +150,10 @@
     if (!res.ok) {
       const code = (json.error && json.error.message) || "";
       if (/INVALID_PASSWORD|INVALID_LOGIN_CREDENTIALS|EMAIL_NOT_FOUND/i.test(code)) {
-        throw new Error("Mot de passe incorrect");
+        throw new Error("Mot de passe incorrect pour ce rôle.");
       }
       if (/TOO_MANY_ATTEMPTS/i.test(code)) {
-        throw new Error("Trop de tentatives. Réessayez dans quelques minutes.");
+        throw new Error("Compte temporairement verrouillé (trop de tentatives). Réessayez plus tard.");
       }
       throw new Error(code || "Erreur de connexion Cloud");
     }
@@ -115,9 +163,12 @@
       refreshToken: json.refreshToken,
       uid: json.localId,
       email: json.email,
-      expiresAt: Date.now() + expiresIn
+      role: targetRole,
+      expiresAt: Date.now() + expiresIn,
+      lastActiveAt: Date.now()
     };
     writeSession(sess);
+    logAudit("login", targetRole === "owner" ? "9ahwaji Owner" : "Admin Staff", "Connexion sécurisée").catch(() => {});
     return sess;
   }
 
@@ -125,6 +176,8 @@
     const sess = readSession();
     if (!sess || !sess.refreshToken) return "";
     if (sess.idToken && sess.expiresAt && Date.now() < sess.expiresAt - 90000) {
+      sess.lastActiveAt = Date.now();
+      writeSession(sess);
       return sess.idToken;
     }
     const res = await fetch(TOKEN_URL, {
@@ -141,8 +194,10 @@
       idToken: json.id_token,
       refreshToken: json.refresh_token || sess.refreshToken,
       uid: json.user_id || sess.uid,
-      email: sess.email || STAFF_EMAIL,
-      expiresAt: Date.now() + Number(json.expires_in || 3600) * 1000
+      email: sess.email,
+      role: sess.role,
+      expiresAt: Date.now() + Number(json.expires_in || 3600) * 1000,
+      lastActiveAt: Date.now()
     };
     writeSession(next);
     return next.idToken;
@@ -158,11 +213,17 @@
   }
 
   async function changeStaffPassword(currentPassword, newPassword) {
-    const nextPw = String(newPassword || "").trim();
-    if (nextPw.length < 6) {
-      throw new Error("Le nouveau mot de passe doit contenir au moins 6 caractères");
+    if (!isOwnerSession()) {
+      throw new Error("Accès refusé : seul le propriétaire (9ahwaji) peut modifier le mot de passe.");
     }
-    const sess = await signInStaff(currentPassword);
+    const nextPw = String(newPassword || "").trim();
+    if (nextPw.length < 10) {
+      throw new Error("Le mot de passe Owner doit contenir au moins 10 caractères.");
+    }
+    if (!/[A-Z]/.test(nextPw) || !/[a-z]/.test(nextPw) || !/[0-9]/.test(nextPw) || !/[^A-Za-z0-9]/.test(nextPw)) {
+      throw new Error("Incluez majuscule, minuscule, chiffre et symbole (!@#$...).");
+    }
+    const sess = await signInStaff(currentPassword, "owner");
     const res = await fetch(`${AUTH_BASE}/accounts:update?key=${FB_API_KEY}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -180,10 +241,13 @@
       idToken: json.idToken,
       refreshToken: json.refreshToken || sess.refreshToken,
       uid: json.localId || sess.uid,
-      email: json.email || STAFF_EMAIL,
-      expiresAt: Date.now() + Number(json.expiresIn || 3600) * 1000
+      email: json.email || ROLE_EMAILS.owner,
+      role: "owner",
+      expiresAt: Date.now() + Number(json.expiresIn || 3600) * 1000,
+      lastActiveAt: Date.now()
     };
     writeSession(nextSess);
+    logAudit("password_change", "9ahwaji Owner", "Mot de passe Owner mis à jour").catch(() => {});
     return nextSess;
   }
 
@@ -192,7 +256,7 @@
     const headers = { ...(options.headers || {}) };
     if (requireStaffAuth) {
       const idToken = await getFreshIdToken();
-      if (!idToken) throw new Error("Session Staff expirée. Veuillez vous reconnecter.");
+      if (!idToken) throw new Error("Session expirée ou verrouillée. Veuillez vous reconnecter.");
       headers["Authorization"] = `Bearer ${idToken}`;
     }
     if (options.body && !headers["Content-Type"]) {
@@ -205,39 +269,184 @@
       if (res.status === 404 && (!options.method || options.method === "GET")) {
         return null;
       }
+      if (res.status === 403) {
+        throw new Error("Accès refusé par les règles de sécurité (Permission réservée à 9ahwaji Owner).");
+      }
       const msg = (json.error && json.error.message) || `Erreur Cloud (${res.status})`;
       throw new Error(msg);
     }
     return json;
   }
 
-  // ---- Catalog CRUD ----
-  async function getCatalog() {
-    const doc = await fsRequest("/catalog/main");
-    if (!doc || !doc.fields || !doc.fields.payload || !doc.fields.payload.stringValue) return null;
-    const parsed = JSON.parse(doc.fields.payload.stringValue);
-    if (doc.fields.updatedAt && doc.fields.updatedAt.stringValue) {
-      parsed.updatedAt = doc.fields.updatedAt.stringValue;
-    }
-    return parsed;
+  // ---- Immutable Security Audit Trail ----
+  async function logAudit(action, target = "", details = "") {
+    const role = getStaffRole();
+    if (!role) return;
+    const logId = `log_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    const entry = {
+      actorRole: role,
+      action: String(action || "update").trim().slice(0, 40) || "update",
+      target: String(target || "").trim().slice(0, 120),
+      details: String(details || "").trim().slice(0, 300),
+      createdAt: new Date().toISOString()
+    };
+    await fsRequest(
+      `/audit_logs/${encodeURIComponent(logId)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(toFsDoc(entry))
+      },
+      true
+    );
+    return entry;
   }
 
-  async function saveCatalog(storeObj) {
+  async function listAuditLogs() {
+    if (!isOwnerSession()) return [];
+    const res = await fsRequest("/audit_logs?pageSize=60", {}, true);
+    if (!res || !Array.isArray(res.documents)) return [];
+    return res.documents
+      .map((doc) => ({ id: doc.name.split("/").pop(), ...fromFsFields(doc.fields) }))
+      .sort((a, b) => (Date.parse(b.createdAt || 0) || 0) - (Date.parse(a.createdAt || 0) || 0));
+  }
+
+  // ---- Split Least-Privilege Catalog CRUD (catalog/products + catalog/settings) ----
+  function parseDocPayload(doc) {
+    if (!doc || !doc.fields || !doc.fields.payload || !doc.fields.payload.stringValue) return null;
+    try {
+      const parsed = JSON.parse(doc.fields.payload.stringValue);
+      if (doc.fields.updatedAt && doc.fields.updatedAt.stringValue) {
+        parsed.updatedAt = doc.fields.updatedAt.stringValue;
+      }
+      return parsed;
+    } catch {
+      return null;
+    }
+  }
+
+  function pickMaxIso(a, b) {
+    const ta = a ? Date.parse(a) || 0 : 0;
+    const tb = b ? Date.parse(b) || 0 : 0;
+    return tb > ta ? b : a;
+  }
+
+  async function getCatalog() {
+    const [prodDoc, setDoc] = await Promise.all([
+      fsRequest("/catalog/products").catch(() => null),
+      fsRequest("/catalog/settings").catch(() => null)
+    ]);
+    const prod = parseDocPayload(prodDoc);
+    const sett = parseDocPayload(setDoc);
+
+    if (prod && sett) {
+      return {
+        config: sett.config || {},
+        translations: sett.translations || {},
+        faqs: Array.isArray(sett.faqs) ? sett.faqs : [],
+        diamonds: Array.isArray(prod.diamonds) ? prod.diamonds : [],
+        codes: Array.isArray(prod.codes) ? prod.codes : [],
+        skins: Array.isArray(prod.skins) ? prod.skins : [],
+        featuredSlides: Array.isArray(prod.featuredSlides) ? prod.featuredSlides : [],
+        updatedAt: pickMaxIso(sett.updatedAt, prod.updatedAt) || new Date().toISOString()
+      };
+    }
+
+    // Graceful fallback to legacy catalog/main if split docs are not yet present
+    const legacyDoc = await fsRequest("/catalog/main").catch(() => null);
+    const legacy = parseDocPayload(legacyDoc);
+    if (!legacy && !prod && !sett) return null;
+
+    return {
+      ...(legacy || {}),
+      ...(sett ? { config: sett.config, translations: sett.translations, faqs: sett.faqs } : {}),
+      ...(prod
+        ? {
+            diamonds: prod.diamonds,
+            codes: prod.codes,
+            skins: prod.skins,
+            featuredSlides: prod.featuredSlides
+          }
+        : {}),
+      updatedAt:
+        pickMaxIso(pickMaxIso(sett && sett.updatedAt, prod && prod.updatedAt), legacy && legacy.updatedAt) ||
+        new Date().toISOString()
+    };
+  }
+
+  async function saveProducts(storeObj, auditMeta = null) {
+    const role = getStaffRole();
+    if (!role) throw new Error("Session expirée. Veuillez vous reconnecter.");
     const updatedAt = new Date().toISOString();
-    const copy = { ...storeObj, updatedAt };
-    const payload = JSON.stringify(copy);
+    const slice = {
+      diamonds: Array.isArray(storeObj.diamonds) ? storeObj.diamonds : [],
+      codes: Array.isArray(storeObj.codes) ? storeObj.codes : [],
+      skins: Array.isArray(storeObj.skins) ? storeObj.skins : [],
+      featuredSlides: Array.isArray(storeObj.featuredSlides) ? storeObj.featuredSlides : [],
+      updatedAt
+    };
+    const payload = JSON.stringify(slice);
     if (payload.length > 445000) {
-      throw new Error("Catalogue trop volumineux — utilisez l'upload d'image intégré.");
+      throw new Error("Catalogue produits trop volumineux — utilisez l'upload d'image intégré.");
     }
     await fsRequest(
-      "/catalog/main",
+      "/catalog/products",
+      {
+        method: "PATCH",
+        body: JSON.stringify(toFsDoc({ payload, updatedAt, updatedBy: role }))
+      },
+      true
+    );
+    logAudit(
+      (auditMeta && auditMeta.action) || "update_products",
+      (auditMeta && auditMeta.target) || "Catalogue Produits",
+      (auditMeta && auditMeta.details) || "Mise à jour produits / prix / photos"
+    ).catch(() => {});
+    return { ...storeObj, updatedAt };
+  }
+
+  async function saveSettings(storeObj, auditMeta = null) {
+    if (!isOwnerSession()) {
+      throw new Error("Accès refusé : seul 9ahwaji (Owner) peut modifier les paramètres, textes ou FAQ.");
+    }
+    const updatedAt = new Date().toISOString();
+    const slice = {
+      config: storeObj.config || {},
+      translations: storeObj.translations || {},
+      faqs: Array.isArray(storeObj.faqs) ? storeObj.faqs : [],
+      updatedAt
+    };
+    const payload = JSON.stringify(slice);
+    if (payload.length > 195000) {
+      throw new Error("Paramètres trop volumineux.");
+    }
+    await fsRequest(
+      "/catalog/settings",
       {
         method: "PATCH",
         body: JSON.stringify(toFsDoc({ payload, updatedAt }))
       },
       true
     );
-    return copy;
+    logAudit(
+      (auditMeta && auditMeta.action) || "update_settings",
+      (auditMeta && auditMeta.target) || "Paramètres / Textes",
+      (auditMeta && auditMeta.details) || "Mise à jour configuration du Store"
+    ).catch(() => {});
+    return { ...storeObj, updatedAt };
+  }
+
+  async function saveCatalog(storeObj, scope = "products", auditMeta = null) {
+    if (scope === "full") {
+      if (!isOwnerSession()) {
+        throw new Error("Accès refusé : opération réservée à 9ahwaji (Owner).");
+      }
+      await Promise.all([saveSettings(storeObj, auditMeta), saveProducts(storeObj, auditMeta)]);
+      return { ...storeObj, updatedAt: new Date().toISOString() };
+    }
+    if (scope === "settings") {
+      return saveSettings(storeObj, auditMeta);
+    }
+    return saveProducts(storeObj, auditMeta);
   }
 
   // ---- Cloud Images (fs://images/{imageId}) ----
@@ -291,6 +500,7 @@
     );
     const ref = `fs://images/${imageId}`;
     cacheImage(ref, dataUrl);
+    logAudit("upload_image", cleanName, `Image uploadée (${imageId})`).catch(() => {});
     return { ok: true, url: ref, previewUrl: dataUrl, imageId };
   }
 
@@ -380,12 +590,18 @@
   }
 
   async function deleteReview(reviewId) {
+    if (!isOwnerSession()) {
+      throw new Error("Accès refusé : seul 9ahwaji (Owner) peut supprimer un avis.");
+    }
     await fsRequest(`/reviews/${encodeURIComponent(reviewId)}`, { method: "DELETE" }, true);
+    logAudit("delete_review", reviewId, "Avis client supprimé").catch(() => {});
   }
 
   // ---- Orders CRUD ----
   async function createOrder(order) {
     const docId = `ord_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    const eraRaw = String(order.era || "FF 2026").trim().slice(0, 30);
+    const payRaw = String(order.payment || "WhatsApp").trim().slice(0, 60);
     const clean = {
       orderId: String(order.orderId || `#9HW-${Math.floor(1000 + Math.random() * 9000)}`).slice(0, 40),
       items: (Array.isArray(order.items) && order.items.length ? order.items : ["Store Order"])
@@ -394,8 +610,8 @@
       total: Math.max(0, Math.min(100000, Number(order.total) || 0)),
       uid: String(order.uid || "N/A").trim().slice(0, 30) || "N/A",
       ign: String(order.ign || "").trim().slice(0, 60),
-      era: (String(order.era || "FF 2026").trim().slice(0, 30).length >= 2 ? String(order.era || "FF 2026").trim().slice(0, 30) : "FF 2026"),
-      payment: (String(order.payment || "WhatsApp").trim().slice(0, 60).length >= 2 ? String(order.payment || "WhatsApp").trim().slice(0, 60) : "WhatsApp"),
+      era: eraRaw.length >= 2 ? eraRaw : "FF 2026",
+      payment: payRaw.length >= 2 ? payRaw : "WhatsApp",
       note: String(order.note || "").trim().slice(0, 300),
       customerName: String(order.customerName || order.ign || "Client Invité").trim().slice(0, 60) || "Client Invité",
       customerContact: String(order.customerContact || "").trim().slice(0, 80),
@@ -429,21 +645,34 @@
       },
       true
     );
+    logAudit("order_status", docId, `Statut → ${nextStatus}`).catch(() => {});
   }
 
   async function deleteOrder(docId) {
+    if (!isOwnerSession()) {
+      throw new Error("Accès refusé : seul 9ahwaji (Owner) peut supprimer une commande.");
+    }
     await fsRequest(`/orders/${encodeURIComponent(docId)}`, { method: "DELETE" }, true);
+    logAudit("delete_order", docId, "Commande supprimée").catch(() => {});
   }
 
   // Expose Clean Global API
   window.FirebaseLive = {
     projectId: FB_PROJECT_ID,
+    idleTimeoutMs: IDLE_TIMEOUT_MS,
     signInStaff,
     checkStaffAuth,
+    getStaffRole,
+    isOwnerSession,
+    touchSession,
     signOutStaff,
     changeStaffPassword,
     getCatalog,
     saveCatalog,
+    saveProducts,
+    saveSettings,
+    logAudit,
+    listAuditLogs,
     isFsImageRef,
     getCachedImage,
     cacheImage,

@@ -10,8 +10,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700&family=Chakra+Petch:wght@600;700&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="../shared/design-system.css?v=18" />
-  <link rel="stylesheet" href="./staff.css?v=18" />
+  <link rel="stylesheet" href="../shared/design-system.css?v=19" />
+  <link rel="stylesheet" href="./staff.css?v=19" />
 </head>
 <body>
   <a href="#panel-products" class="skip-link">Aller au contenu</a>
@@ -22,16 +22,23 @@
         <img src="../assets/logo.jpg" alt="9ahwaji Store Logo" width="68" height="68" decoding="async" />
       </div>
       <h1>9AHWAJI <span>STAFF</span></h1>
-      <p id="login-subtitle">Accès simple et rapide pour gérer les produits, prix et images du Store.</p>
+      <p id="login-subtitle">Accès Admin : gérer les produits, prix, photos et commandes.</p>
+
+      <div class="role-selector" id="login-role-selector" role="tablist" aria-label="Choisir le rôle">
+        <button type="button" class="role-opt active" data-login-role="admin" role="tab" aria-selected="true">Admin</button>
+        <button type="button" class="role-opt" data-login-role="owner" role="tab" aria-selected="false">9ahwaji Owner</button>
+      </div>
 
       <form id="login-form" class="login-form">
         <div class="field">
-          <label for="login-password" id="login-label">Mot de passe</label>
-          <input type="password" id="login-password" placeholder="Entrez le mot de passe..." autocomplete="current-password" required />
+          <label for="login-password" id="login-label">Mot de passe Admin</label>
+          <input type="password" id="login-password" placeholder="Entrez votre mot de passe..." autocomplete="current-password" required />
         </div>
         <div class="login-error" id="login-error" role="alert"></div>
         <button type="submit" class="sbtn sbtn-gold sbtn-full" id="login-submit-btn">Se connecter</button>
       </form>
+
+      <div class="login-security-note">Session chiffrée Firebase Auth • Verrouillage auto 30 min</div>
 
       <div class="login-footer">
         <a href="../" class="link-muted">← Retour au Store</a>
@@ -62,13 +69,13 @@
           <span>Commandes &amp; Avis</span>
           <em class="nav-badge" id="sb-count-orders">0</em>
         </button>
-        <button type="button" class="nav-tab" data-tab="texts">
+        <button type="button" class="nav-tab" data-tab="texts" data-owner-only>
           <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h14"/></svg>
           <span>Textes &amp; FAQ</span>
         </button>
-        <button type="button" class="nav-tab" data-tab="settings">
+        <button type="button" class="nav-tab" data-tab="settings" data-owner-only>
           <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06-2.83 2.83-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21h-4v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06-2.83-2.83.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3v-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06 2.83-2.83.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3h4v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06 2.83 2.83-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21v4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-          <span>Paramètres</span>
+          <span>Paramètres &amp; Sécurité</span>
         </button>
       </nav>
 
@@ -83,7 +90,10 @@
     <div class="workspace">
       <header class="topbar">
         <div class="topbar-left">
-          <h2 id="topbar-title">Produits &amp; Prix</h2>
+          <div class="topbar-title-row">
+            <h2 id="topbar-title">Produits &amp; Prix</h2>
+            <span class="role-badge" id="topbar-role-badge">ADMIN</span>
+          </div>
           <span class="sync-timestamp" id="sync-timestamp">Synchronisé</span>
         </div>
         <div class="topbar-actions">
@@ -106,8 +116,8 @@
       <div class="mobile-tabs">
         <button type="button" class="nav-tab active" data-tab="products">Produits</button>
         <button type="button" class="nav-tab" data-tab="orders">Commandes &amp; Avis</button>
-        <button type="button" class="nav-tab" data-tab="texts">Textes &amp; FAQ</button>
-        <button type="button" class="nav-tab" data-tab="settings">Paramètres</button>
+        <button type="button" class="nav-tab" data-tab="texts" data-owner-only>Textes &amp; FAQ</button>
+        <button type="button" class="nav-tab" data-tab="settings" data-owner-only>Paramètres</button>
       </div>
 
       <!-- TAB 1: PRODUCTS (Clean & Instant) -->
@@ -291,7 +301,7 @@
               <hr class="divider" style="margin-top:16px;" />
             </div>
 
-            <h3>Mot de Passe &amp; Sauvegarde</h3>
+            <h3>Mot de Passe Owner (9ahwaji) &amp; Sauvegarde</h3>
             <form id="password-form" class="form-stack">
               <div class="form-grid-2">
                 <div class="field">
@@ -299,11 +309,12 @@
                   <input type="password" id="pw-current" required />
                 </div>
                 <div class="field">
-                  <label for="pw-new">Nouveau (min 6)</label>
-                  <input type="password" id="pw-new" minlength="6" required />
+                  <label for="pw-new">Nouveau (min 10, fort)</label>
+                  <input type="password" id="pw-new" minlength="10" required />
                 </div>
               </div>
-              <button type="submit" class="sbtn sbtn-gold">Changer Mot de Passe</button>
+              <small class="hint">Exige majuscule, minuscule, chiffre et symbole (!@#$...).</small>
+              <button type="submit" class="sbtn sbtn-gold">Changer Mot de Passe Owner</button>
             </form>
 
             <hr class="divider" />
@@ -314,6 +325,18 @@
             </div>
           </section>
         </div>
+
+        <!-- Owner-Only Immutable Security Audit Log -->
+        <section class="card-box" id="audit-log-box" style="margin-top:16px;" data-owner-only>
+          <div class="card-box-head">
+            <div>
+              <h3>Journal d'Activité &amp; Sécurité (Audit Immuable)</h3>
+              <p class="muted">Trace complète et ineffaçable de chaque connexion, modification de prix, photo et commande.</p>
+            </div>
+            <button type="button" class="sbtn sbtn-outline sbtn-sm" id="refresh-audit-btn">↻ Actualiser</button>
+          </div>
+          <div class="audit-list" id="staff-audit-list"></div>
+        </section>
       </main>
     </div>
   </div>
@@ -486,7 +509,7 @@
   <!-- Toast Container -->
   <div class="toast-container" id="staff-toasts" aria-live="polite"></div>
 
-  <script src="../shared/firebase-live.js?v=18"></script>
-  <script src="./staff.js?v=18"></script>
+  <script src="../shared/firebase-live.js?v=19"></script>
+  <script src="./staff.js?v=19"></script>
 </body>
 </html>
